@@ -24,6 +24,8 @@ import {
     type VacuumCartItem,
     type VacuumOfferConfig,
     type VacuumOfferState,
+    getVacuumRegularState,
+    isVacuumNormalCheckout,
 } from '../lib/vacuumOffer.js';
 import { pickNextAttendant } from './_roleta.js';
 import { sendEmail } from './_email.js';
@@ -99,7 +101,7 @@ async function countPaidSales(supabase: any): Promise<number> {
 export async function loadVacuumOffer(
     supabase: any,
     options: { fresh?: boolean; now?: number } = {}
-): Promise<{ config: VacuumOfferConfig; state: VacuumOfferState; publicKey: string | null }> {
+): Promise<{ config: VacuumOfferConfig; state: VacuumOfferState; regularState: VacuumOfferState; publicKey: string | null }> {
     const now = options.now ?? Date.now();
     if (options.fresh || !offerCache || offerCache.expiresAt < now) {
         const [rawConfig, paidCount, publicKey] = await Promise.all([
@@ -117,6 +119,8 @@ export async function loadVacuumOffer(
     return {
         config: offerCache.config,
         state: getVacuumOfferState(offerCache.config, offerCache.paidCount, now),
+        // Página de preço cheio (/vacuum-pump-standard): mesma configuração, sem a promoção.
+        regularState: getVacuumRegularState(offerCache.config, offerCache.paidCount, now),
         publicKey: offerCache.publicKey,
     };
 }
@@ -521,7 +525,7 @@ export async function finalizeVacuumPayment(supabase: any, checkout: any, paymen
     const items: VacuumCartItem[] = checkout.items || [];
     const total = Number(checkout.amount) || Number(payment.transaction_amount) || 0;
     const address = checkout.address || {};
-    const deadline = vacuumDeliveryDeadline(config, state.phase, now);
+    const deadline = vacuumDeliveryDeadline(config, isVacuumNormalCheckout(checkout) ? 'regular' : state.phase, now);
     const orderNumber = `WT-VP${String(now).slice(-6)}${Math.floor(Math.random() * 100)}`;
     const summary = items.map((item) => item.name).join(' + ') || 'Vacuum Pump Standard W-Tech';
 

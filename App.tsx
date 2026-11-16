@@ -180,6 +180,8 @@ const App = () => {
 
                     {/* Legal Pages */}
                     <Route path="/maquina-de-vacuo" element={<LPVacuumPump />} />
+                    {/* Mesma página com o preço cheio, sem Black Friday e sem vídeo (16/11/2026). */}
+                    <Route path="/vacuum-pump-standard" element={<LPVacuumPump />} />
                     <Route path="/maquina-de-vacuo/obrigado" element={<VacuumPumpObrigado />} />
                     <Route path="/termos" element={<Termos />} />
                     <Route path="/privacidade" element={<Privacidade />} />

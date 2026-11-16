@@ -3,6 +3,11 @@
 - O IP do comprador vai em additional_info.ip_address, com o IP salvo na abertura do checkout como reserva
 - Sem esses sinais, compras altas parceladas caíam em cc_rejected_high_risk
 
+## v3.68.0 (2026-11-16) - Vacuum Pump em duas páginas: Black Friday sem prazo e preço cheio
+- /maquina-de-vacuo volta ao preço de Black Friday (10x de R$ 799) sem prazo, sem cronômetro e enquanto durar o estoque (chave open_ended na oferta)
+- Nova página /vacuum-pump-standard com o preço cheio (10x de R$ 999), sem vídeo e sem textos de Black Friday ou pré-venda
+- O servidor cobra o preço de cada página pela marca offer_mode do checkout, que acompanha a página de onde a pessoa paga
+
 ## v3.67.1 (2026-11-13) - Link de saldo da Vacuum Pump sem a linha do Pix
 - Na condição só no cartão, a página não mostra mais o preço à vista no Pix
 

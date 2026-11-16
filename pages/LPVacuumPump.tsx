@@ -281,6 +281,10 @@ const LPVacuumPump: React.FC = () => {
     const presale = offer.phase === 'presale';
     const soon = offer.phase === 'soon';
     const discounted = presale || soon;
+    // Página de preço cheio (/vacuum-pump-standard): sem Black Friday, sem pré-venda e sem vídeo.
+    const normal = !!offer.normal_page;
+    // Black Friday sem prazo: sem cronômetro nem datas, só "enquanto durar o estoque".
+    const openEnded = !!offer.open_ended;
     const timerTarget = soon ? offer.starts_at : offer.ends_at;
     const servicesToPay = Math.ceil(offer.installment_value / servicePrice);
     const saving = offer.compare_at ? offer.compare_at - offer.price : 0;
@@ -391,14 +395,16 @@ const LPVacuumPump: React.FC = () => {
         if (img) img.style.transform = '';
     }, []);
 
-    const statusBar = soon
-        ? `A pré-venda abre em ${dateLabel(offer.starts_at)}`
-        : presale
-            ? vacuumUrgencyLabel(offer.ends_at, now)
-            : offer.end_reason === 'sold_out' ? 'Estoque da pré-venda esgotado' : 'Pré-venda encerrada';
+    const statusBar = normal
+        ? 'Pagamento seguro pelo Mercado Pago'
+        : soon
+            ? `A pré-venda abre em ${dateLabel(offer.starts_at)}`
+            : presale
+                ? openEnded ? 'Black Friday: enquanto durar o estoque' : vacuumUrgencyLabel(offer.ends_at, now)
+                : offer.end_reason === 'sold_out' ? 'Estoque da pré-venda esgotado' : 'Pré-venda encerrada';
 
     const parts = timeParts(timerTarget, now);
-    const whatsappHelp = whatsappLink(offer.whatsapp, 'Oi! Tenho uma dúvida sobre a Vacuum Pump Standard da Black Friday.');
+    const whatsappHelp = whatsappLink(offer.whatsapp, normal ? 'Oi! Tenho uma dúvida sobre a Vacuum Pump Standard.' : 'Oi! Tenho uma dúvida sobre a Vacuum Pump Standard da Black Friday.');
 
     return (
         <div ref={rootRef} className="vp-root min-h-screen">
@@ -410,9 +416,11 @@ const LPVacuumPump: React.FC = () => {
             <style>{VP_CSS}</style>
             <SEO
                 title={discounted ? `Vacuum Pump W-Tech: ${offer.installments}x de ${formatBRL(offer.installment_value)} sem juros` : 'Vacuum Pump Standard W-Tech'}
-                description={`Máquina de vácuo W-Tech para amortecedores. Black Friday: ${offer.installments}x de ${formatBRL(offer.installment_value)} sem juros (${formatBRL(offer.price)} à vista), só na pré-venda de 7 dias.`}
+                description={normal
+                    ? `Máquina de vácuo W-Tech para amortecedores: ${offer.installments}x de ${formatBRL(offer.installment_value)} sem juros (${formatBRL(offer.price)} à vista).`
+                    : `Máquina de vácuo W-Tech para amortecedores. Black Friday: ${offer.installments}x de ${formatBRL(offer.installment_value)} sem juros (${formatBRL(offer.price)} à vista)${openEnded ? ', enquanto durar o estoque' : ', só na pré-venda de 7 dias'}.`}
                 image={`${PUBLIC_BASE_URL}/og/maquina-de-vacuo.jpg`}
-                url={`${PUBLIC_BASE_URL}/maquina-de-vacuo`}
+                url={`${PUBLIC_BASE_URL}${normal ? '/vacuum-pump-standard' : '/maquina-de-vacuo'}`}
                 type="product"
                 noindex
             />
@@ -422,7 +430,7 @@ const LPVacuumPump: React.FC = () => {
                 <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3 px-4 py-2">
                     <img src="/logo-wtech-branca.webp" alt="W-Tech" className="h-7 w-auto shrink-0" />
                     <p className="hidden items-center gap-1.5 text-sm font-semibold sm:flex"><Lock size={15} aria-hidden /> Compra segura</p>
-                    {offer.phase !== 'regular' ? (
+                    {offer.phase !== 'regular' && !openEnded ? (
                         <p className="flex items-center gap-2 text-sm" role="timer">
                             <span className="hidden vp-muted md:inline">{statusBar}</span>
                             <span className="vp-display vp-num text-xl !leading-none">{parts.days > 0 && `${parts.days}d `}{String(parts.hours).padStart(2, '0')}:{String(parts.minutes).padStart(2, '0')}:{String(parts.seconds).padStart(2, '0')}</span>
@@ -435,7 +443,7 @@ const LPVacuumPump: React.FC = () => {
             {discounted && (
                 <div className="bg-[var(--vp-red)] px-4 py-1.5 text-center text-white">
                     <span className="vp-display text-lg tracking-wide">Black Friday W-Tech</span>
-                    <span className="ml-2 hidden text-sm sm:inline">Pré-venda de lançamento, de {dateLabel(offer.starts_at)} a {dateLabel(offer.ends_at)}</span>
+                    <span className="ml-2 hidden text-sm sm:inline">{openEnded ? 'Condição especial enquanto durar o estoque' : `Pré-venda de lançamento, de ${dateLabel(offer.starts_at)} a ${dateLabel(offer.ends_at)}`}</span>
                 </div>
             )}
 
@@ -465,10 +473,12 @@ const LPVacuumPump: React.FC = () => {
                                 <img src={item.srcSm} alt="" width={60} height={48} loading="lazy" />
                             </button>
                         ))}
-                        <button type="button" className="vp-thumb" aria-label="Assistir ao vídeo" onClick={() => videoHandle.current?.watch()} data-track="vacuum_video_thumb" data-track-category="Vacuum Pump">
-                            <img src={VACUUM_VIDEO.poster} alt="" width={50} height={28} loading="lazy" className="opacity-60" />
-                            <span className="absolute inset-0 grid place-items-center"><span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--vp-red)] text-white"><Play size={14} fill="currentColor" aria-hidden /></span></span>
-                        </button>
+                        {!normal && (
+                            <button type="button" className="vp-thumb" aria-label="Assistir ao vídeo" onClick={() => videoHandle.current?.watch()} data-track="vacuum_video_thumb" data-track-category="Vacuum Pump">
+                                <img src={VACUUM_VIDEO.poster} alt="" width={50} height={28} loading="lazy" className="opacity-60" />
+                                <span className="absolute inset-0 grid place-items-center"><span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--vp-red)] text-white"><Play size={14} fill="currentColor" aria-hidden /></span></span>
+                            </button>
+                        )}
                         <button type="button" className="vp-thumb" aria-label="Ver a máquina em 3D" onClick={() => experienceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} data-track="vacuum_3d_thumb" data-track-category="Vacuum Pump">
                             <span className="grid place-items-center text-[.7rem] font-bold leading-tight"><Box size={24} aria-hidden /> 3D</span>
                         </button>
@@ -480,7 +490,7 @@ const LPVacuumPump: React.FC = () => {
                 </section>
 
                 <section className="vp-plate p-4 sm:p-6" aria-label="Preço e compra">
-                    <p className="vp-label vp-muted">Lançamento W-Tech</p>
+                    <p className="vp-label vp-muted">{normal ? 'W-Tech' : 'Lançamento W-Tech'}</p>
                     <h1 className="vp-display mt-1 text-[clamp(2.05rem,9.3vw,3.2rem)]">Vacuum Pump Standard</h1>
                     <p className="mt-1 text-sm vp-muted sm:text-base">Máquina de vácuo para amortecedores. O ar sai antes do óleo entrar, e o seu cliente vê isso acontecer.</p>
                     {/* Link de condição privada (lib/vacuumPrivateOffer.ts): o preço já inclui os dois acessórios. */}
@@ -510,7 +520,13 @@ const LPVacuumPump: React.FC = () => {
                         {saving > 0 && <p className="vp-save vp-num mt-2.5 text-sm">Você economiza {formatBRL(saving)}</p>}
                     </div>
 
-                    {offer.phase !== 'regular' && !offer.private_offer && (
+                    {offer.phase !== 'regular' && !offer.private_offer && openEnded && (
+                        <div className="mt-4 space-y-2 border-t border-[var(--vp-line)] pt-4">
+                            <p className="text-xs vp-muted vp-num">Depois, {offer.installments}x de {formatBRL(offer.regular_installment_value)}.</p>
+                            <p className="text-sm font-semibold">Promoção válida enquanto durar o estoque.</p>
+                        </div>
+                    )}
+                    {offer.phase !== 'regular' && !offer.private_offer && !openEnded && (
                         <div className="mt-4 space-y-3 border-t border-[var(--vp-line)] pt-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="text-sm font-semibold">{soon ? 'A pré-venda abre em' : 'Esse preço acaba em'}</p>
@@ -558,7 +574,8 @@ const LPVacuumPump: React.FC = () => {
                 </dl>
             </section>
 
-            {/* Vídeo: toca sozinho ao chegar na tela. Um link em video_url substitui este vídeo. */}
+            {/* Vídeo: toca sozinho ao chegar na tela. Um link em video_url substitui este vídeo. A página de preço cheio não tem vídeo. */}
+            {!normal && (
             <section className="scroll-mt-14 px-3 py-10 sm:px-4" aria-labelledby="vp-video">
                 <div className="mx-auto max-w-[960px]" data-reveal>
                     <h2 id="vp-video" className="vp-display text-3xl sm:text-5xl">Veja como funciona</h2>
@@ -575,6 +592,7 @@ const LPVacuumPump: React.FC = () => {
                     <p className="mt-2 text-xs vp-muted">Imagens ilustrativas. Acessórios vendidos separadamente.</p>
                 </div>
             </section>
+            )}
 
             {/* Compre junto */}
             <section className="px-4 pb-8" aria-labelledby="vp-junto">
@@ -583,7 +601,7 @@ const LPVacuumPump: React.FC = () => {
                     <p className="mt-1 text-sm vp-muted">A máquina com os acessórios, na mesma parcela e sem juros. Acessórios vendidos separadamente.</p>
                     <div className="mt-3 grid gap-3 md:grid-cols-3">
                         {offer.bumps.map((bump) => (
-                            <ComboCard key={bump.id} offer={offer} bumps={[bump]} title={`Máquina + ${bump.name}`} onBuy={openCheckout} onWatch={offer.video_url ? undefined : (at) => videoHandle.current?.watch(at)} />
+                            <ComboCard key={bump.id} offer={offer} bumps={[bump]} title={`Máquina + ${bump.name}`} onBuy={openCheckout} onWatch={offer.video_url || normal ? undefined : (at) => videoHandle.current?.watch(at)} />
                         ))}
                         {offer.bumps.length > 1 && <ComboCard offer={offer} bumps={offer.bumps} title="Máquina + os dois acessórios" onBuy={openCheckout} />}
                     </div>
@@ -711,8 +729,8 @@ const LPVacuumPump: React.FC = () => {
                                 <span className="vp-display vp-num vp-offer-chip">Ou {formatBRL(offer.pix_price).replace(',00', '')} no Pix</span>
                                 <span className="vp-display vp-num vp-offer-chip vp-offer-chip-eco">{formatBRL(offer.regular_price - offer.price).replace(',00', '')} a menos</span>
                             </div>
-                            <p className="mt-4 text-sm vp-muted vp-num">Depois da pré-venda: {offer.installments}x de {formatBRL(offer.regular_installment_value).replace(',00', '')} ({formatBRL(offer.regular_price).replace(',00', '')}).</p>
-                            <p className="mt-1 text-sm font-semibold vp-num">Promoção válida até {dateLabel(offer.ends_at)}, às {vacuumEndTimeLabel(offer.ends_at)}, ou enquanto durar o estoque.</p>
+                            <p className="mt-4 text-sm vp-muted vp-num">{openEnded ? 'Depois da Black Friday' : 'Depois da pré-venda'}: {offer.installments}x de {formatBRL(offer.regular_installment_value).replace(',00', '')} ({formatBRL(offer.regular_price).replace(',00', '')}).</p>
+                            <p className="mt-1 text-sm font-semibold vp-num">{openEnded ? 'Promoção válida enquanto durar o estoque.' : `Promoção válida até ${dateLabel(offer.ends_at)}, às ${vacuumEndTimeLabel(offer.ends_at)}, ou enquanto durar o estoque.`}</p>
                         </>
                     ) : (
                         <h2 className="vp-display text-5xl sm:text-6xl">{offer.installments}x de {formatBRL(offer.installment_value).replace(',00', '')} sem juros</h2>
@@ -729,10 +747,10 @@ const LPVacuumPump: React.FC = () => {
                         {[
                             ['É mesmo 10x sem juros?', `Sim. No cartão de crédito, em até ${offer.installments}x de ${formatBRL(offer.installment_value)}, sem juros. O total é ${formatBRL(offer.price)}.`],
                             ['Posso pagar no Pix?', offer.pix_discount_pct > 0 ? `Pode, e com ${offer.pix_discount_pct}% de desconto: no Pix a máquina sai por ${formatBRL(offer.pix_price)} à vista (os acessórios também têm o desconto), e a confirmação sai na hora.` : `Pode. No Pix o valor é ${formatBRL(offer.price)} à vista, e a confirmação sai na hora.`],
-                            ['O cartão não tem limite para tudo. E agora?', 'Chame um vendedor no WhatsApp: ele divide sua compra em mais de um cartão, nas mesmas condições da pré-venda.'],
+                            ['O cartão não tem limite para tudo. E agora?', 'No pagamento, escolha "Vários cartões ou Pix + cartão" e divida em até 3 cartões. Se preferir, chame um vendedor no WhatsApp.'],
                             ['Qual é a voltagem da máquina?', 'A Vacuum Pump Standard funciona em 220 V. Confira a tomada da sua oficina antes de comprar.'],
                             ['Quando recebo?', `${offer.delivery_text}. ${offer.shipping_note}`],
-                            ['E se o prazo ou o estoque acabar?', `A condição de pré-venda encerra e o preço vai para ${formatBRL(offer.regular_price)}, ainda em ${offer.installments}x sem juros (${formatBRL(offer.regular_installment_value)} por mês).`],
+                            ...(normal ? [] : [[openEnded ? 'E se o estoque acabar?' : 'E se o prazo ou o estoque acabar?', `A condição de Black Friday encerra e o preço vai para ${formatBRL(offer.regular_price)}, ainda em ${offer.installments}x sem juros (${formatBRL(offer.regular_installment_value)} por mês).`]]),
                             ['O que vem junto com a máquina?', `Manual, vídeo de treinamento, garantia de ${offer.warranty_months} meses e suporte técnico. A câmara borbulhadora e o kit adaptador são vendidos separadamente, e você pode incluir no carrinho.`],
                             ['Posso desistir da compra?', 'Sim. Em compra pela internet, você tem até 7 dias depois de receber para desistir (art. 49 do Código de Defesa do Consumidor). Veja nossa política de cancelamento.'],
                         ].map(([question, answer]) => (
@@ -762,7 +780,7 @@ const LPVacuumPump: React.FC = () => {
                     <div className="max-w-2xl">
                         <img src="/logo-wtech-branca.webp" alt="W-Tech" className="h-7 w-auto" loading="lazy" />
                         {offer.legal_line && <p className="mt-2 text-xs vp-muted">{offer.legal_line}</p>}
-                        <p className="mt-1 text-xs vp-muted">Imagens do modelo 3D e do vídeo são ilustrativas.{discounted && ` Condições válidas até ${dateLabel(offer.ends_at)} ou enquanto durar o estoque.`}</p>
+                        <p className="mt-1 text-xs vp-muted">{normal ? 'Imagens do modelo 3D são ilustrativas.' : 'Imagens do modelo 3D e do vídeo são ilustrativas.'}{discounted && (openEnded ? ' Condições válidas enquanto durar o estoque.' : ` Condições válidas até ${dateLabel(offer.ends_at)} ou enquanto durar o estoque.`)}</p>
                     </div>
                     <nav className="flex gap-4" aria-label="Documentos">
                         <a className="underline" href="/termos" target="_blank" rel="noreferrer">Termos</a>
@@ -791,7 +809,7 @@ const LPVacuumPump: React.FC = () => {
                         <button type="button" className="absolute right-3 top-3 grid h-10 w-10 place-items-center hover:bg-black/5" onClick={() => setExitOpen(false)} aria-label="Fechar"><X size={20} aria-hidden /></button>
                         <h2 className="vp-display pr-8 text-4xl">{soon ? 'Quer ser avisado?' : 'Antes de sair'}</h2>
                         <p className="mb-4 mt-2 text-sm vp-muted">
-                            {presale ? `${vacuumUrgencyLabel(offer.ends_at, now)}: a parcela sobe de ${formatBRL(offer.installment_value)} para ${formatBRL(offer.regular_installment_value)}. Deixe seu WhatsApp e um especialista te chama.` : 'Deixe seu WhatsApp e a gente te chama.'}
+                            {presale ? `${openEnded ? 'A Black Friday vale enquanto durar o estoque' : vacuumUrgencyLabel(offer.ends_at, now)}: depois, a parcela sobe de ${formatBRL(offer.installment_value)} para ${formatBRL(offer.regular_installment_value)}. Deixe seu WhatsApp e um especialista te chama.` : 'Deixe seu WhatsApp e a gente te chama.'}
                         </p>
                         <LeadForm offer={offer} compact onDone={() => window.setTimeout(() => setExitOpen(false), 2500)} />
                     </div>
@@ -799,7 +817,7 @@ const LPVacuumPump: React.FC = () => {
             )}
 
             {checkoutOpen && (
-                <VacuumCheckoutBoundary sellerHref={whatsappLink(offer.whatsapp, 'Oi! Quero comprar a Vacuum Pump Standard da Black Friday, mas o carrinho não abriu no site.')} onClose={() => setCheckoutOpen(false)}>
+                <VacuumCheckoutBoundary sellerHref={whatsappLink(offer.whatsapp, normal ? 'Oi! Quero comprar a Vacuum Pump Standard, mas o carrinho não abriu no site.' : 'Oi! Quero comprar a Vacuum Pump Standard da Black Friday, mas o carrinho não abriu no site.')} onClose={() => setCheckoutOpen(false)}>
                     <VacuumCheckout offer={offer} now={now} initialBumps={checkoutBumps} initialCep={cep} onClose={() => setCheckoutOpen(false)} onOfferChanged={refresh} />
                 </VacuumCheckoutBoundary>
             )}

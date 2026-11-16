@@ -72,6 +72,7 @@ const ROTAS_EXATAS = new Set<string>([
   '/auth/google/callback',
   '/maquina-de-vacuo',
   '/maquina-de-vacuo/obrigado',
+  '/vacuum-pump-standard',
 ]);
 
 /**

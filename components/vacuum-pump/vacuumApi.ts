@@ -3,6 +3,7 @@ import { VACUUM_DIRECT_REF, getVacuumOfferState, resolveVacuumConfig, type Vacuu
 import { VP_FONTS_HREF, VP_PAGE_BG } from './vacuumStyles';
 import { vacuumTestToken } from './vacuumTestMode';
 import { vacuumPrivateToken } from './vacuumPrivateMode';
+import { vacuumOfferMode } from './vacuumPageMode';
 import { mercadoPagoDeviceId } from './mercadoPagoSdk';
 
 /** Estado da oferta + o que só existe na resposta da API. */
@@ -127,18 +128,22 @@ export const vacuumApi = {
     offer: () => {
         const test = vacuumTestToken();
         const condicao = test ? null : vacuumPrivateToken();
-        const extra = test ? `&teste=${encodeURIComponent(test)}` : condicao ? `&condicao=${encodeURIComponent(condicao)}` : '';
+        const extra = test
+            ? `&teste=${encodeURIComponent(test)}`
+            : condicao
+                ? `&condicao=${encodeURIComponent(condicao)}`
+                : vacuumOfferMode() === 'normal' ? '&modo=normal' : '';
         return request<VacuumOffer>(`${API}?action=offer${extra}`);
     },
     lead: (body: { name: string; phone: string; email?: string; source: 'checkout' | 'contact' | 'waitlist'; tracking?: Record<string, string> }) =>
-        post<{ ok: boolean; checkout_id: string; lead_id: string | null }>('lead', { ...body, seller_ref: sellerRef(), test_token: vacuumTestToken(), private_token: vacuumPrivateToken() }),
+        post<{ ok: boolean; checkout_id: string; lead_id: string | null }>('lead', { ...body, seller_ref: sellerRef(), test_token: vacuumTestToken(), private_token: vacuumPrivateToken(), offer_mode: vacuumOfferMode() }),
     save: (body: { checkout_id: string; stage?: string; bumps?: string[]; document?: string; address?: Record<string, string> }) =>
         post<{ ok: boolean }>('save', body),
     // No teste não há frete: o servidor cobra sem frete, e a tela mostra o mesmo.
     shipping: (body: { cep: string; bumps: string[] }) =>
         vacuumTestToken() ? Promise.resolve({ httpStatus: 200, mode: 'free' as const, options: [] }) : post<VacuumShippingQuote>('shipping', body),
     pay: (body: { checkout_id: string; bumps: string[]; shipping_service: string | null; expected_total: number; attempt_key: string; form_data: unknown }) =>
-        post<VacuumPaymentResult>('pay', { ...body, private_token: vacuumPrivateToken(), device_id: mercadoPagoDeviceId() }),
+        post<VacuumPaymentResult>('pay', { ...body, private_token: vacuumPrivateToken(), offer_mode: vacuumOfferMode(), device_id: mercadoPagoDeviceId() }),
     payCombo: (body: {
         checkout_id: string;
         bumps: string[];
@@ -147,7 +152,7 @@ export const vacuumApi = {
         attempt_key: string;
         pix_value: number;
         cards: { amount: number; installments: number; form_data: unknown }[];
-    }) => post<VacuumPaymentResult>('pay_combo', { ...body, private_token: vacuumPrivateToken(), device_id: mercadoPagoDeviceId() }),
+    }) => post<VacuumPaymentResult>('pay_combo', { ...body, private_token: vacuumPrivateToken(), offer_mode: vacuumOfferMode(), device_id: mercadoPagoDeviceId() }),
     status: (id: string) => request<VacuumPaymentResult>(`${API}?action=status&id=${encodeURIComponent(id)}`),
 };
 

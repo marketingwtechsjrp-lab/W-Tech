@@ -677,7 +677,7 @@ const VacuumCheckout: React.FC<Props> = ({ offer, now, initialBumps = [], initia
 
     const sellerLink = whatsappLink(
         offer.whatsapp,
-        `Oi! Estou comprando a Vacuum Pump Standard na Black Friday e preciso de ajuda para concluir o pagamento.`
+        `Oi! Estou comprando a Vacuum Pump Standard${offer.normal_page ? '' : ' na Black Friday'} e preciso de ajuda para concluir o pagamento.`
     );
     const ending = offer.phase === 'presale' ? timeParts(offer.ends_at, now) : null;
     const pixLeft = pix?.expires_at ? timeParts(pix.expires_at, now) : null;

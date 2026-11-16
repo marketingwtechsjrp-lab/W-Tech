@@ -69,6 +69,12 @@ export interface VacuumOfferConfig {
     ends_at: string;
     /** Libera a venda antes de starts_at, sem a tela de "Me avise". */
     soft_open: boolean;
+    /**
+     * Black Friday sem prazo (decisão do dono em 16/11/2026): o preço de pré-venda continua depois de
+     * ends_at, sem cronômetro, até o lote acabar ou a chave voltar a false. A página de preço cheio
+     * (/vacuum-pump-standard) ignora isto e usa getVacuumRegularState.
+     */
+    open_ended: boolean;
     lot_size: number;
     sold_offset: number;
     presale_price: number;
@@ -92,6 +98,7 @@ export const VACUUM_DEFAULT_CONFIG: VacuumOfferConfig = {
     starts_at: '2026-11-06T00:00:00-03:00',
     ends_at: '2026-11-13T23:59:59-03:00',
     soft_open: false,
+    open_ended: false,
     lot_size: 50,
     sold_offset: 0,
     presale_price: 7990,
@@ -233,6 +240,7 @@ export function resolveVacuumConfig(raw: unknown): VacuumOfferConfig {
         starts_at,
         ends_at,
         soft_open: source.soft_open === true,
+        open_ended: source.open_ended === true,
         lot_size: positive(source.lot_size, d.lot_size),
         sold_offset: notNegative(source.sold_offset, d.sold_offset),
         presale_price: positive(source.presale_price, d.presale_price),
@@ -268,6 +276,10 @@ export interface VacuumOfferState {
     campaign: string;
     /** Nome do item principal quando não é a máquina sozinha (condição privada em 12x). */
     item_name?: string;
+    /** Black Friday sem prazo: a página tira cronômetro e datas e fala em "enquanto durar o estoque". */
+    open_ended?: boolean;
+    /** Página de preço cheio (/vacuum-pump-standard): sem Black Friday, sem pré-venda e sem vídeo. */
+    normal_page?: boolean;
     phase: VacuumPhase;
     end_reason: VacuumEndReason;
     price: number;
@@ -311,11 +323,28 @@ function dateBR(date: Date): string {
     return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(date);
 }
 
+/** Marca do checkout aberto na página de preço cheio. O servidor cobra o preço cheio só com ela. */
+export const VACUUM_NORMAL_MODE = 'normal';
+
+export function isVacuumNormalCheckout(checkout: { browser_context?: { offer_mode?: unknown } | null } | null | undefined): boolean {
+    return checkout?.browser_context?.offer_mode === VACUUM_NORMAL_MODE;
+}
+
+/**
+ * Preço cheio, sem pré-venda nem Black Friday, para a página /vacuum-pump-standard. Usa a mesma
+ * configuração e só desliga a promoção: o lote, a garantia e os adicionais seguem iguais.
+ */
+export function getVacuumRegularState(config: VacuumOfferConfig, paidCount: number, now: number): VacuumOfferState {
+    const state = getVacuumOfferState({ ...config, open_ended: false, soft_open: true, ends_at: '2000-01-01T00:00:00-03:00' }, paidCount, now);
+    return { ...state, end_reason: null, normal_page: true };
+}
+
 /** Data limite de entrega de quem compra agora. A da pré-venda conta do fim da pré-venda. */
 export function vacuumDeliveryDeadline(config: VacuumOfferConfig, phase: VacuumPhase, now: number): Date {
-    return phase === 'regular'
-        ? new Date(now + config.regular_delivery_days * 86_400_000)
-        : addDays(config.ends_at, config.delivery_days);
+    if (phase === 'regular') return new Date(now + config.regular_delivery_days * 86_400_000);
+    // Sem prazo, a entrega conta da compra: ends_at já passou.
+    if (config.open_ended) return new Date(now + config.delivery_days * 86_400_000);
+    return addDays(config.ends_at, config.delivery_days);
 }
 
 /** Estado público da oferta em um dado instante. `paidCount` vem do banco. */
@@ -329,7 +358,7 @@ export function getVacuumOfferState(config: VacuumOfferConfig, paidCount: number
     let end_reason: VacuumEndReason = null;
     if (now < starts && !config.soft_open) {
         phase = 'soon';
-    } else if (now > ends) {
+    } else if (now > ends && !config.open_ended) {
         phase = 'regular';
         end_reason = 'expired';
     } else if (remaining <= 0) {
@@ -359,13 +388,16 @@ export function getVacuumOfferState(config: VacuumOfferConfig, paidCount: number
         ends_at: config.ends_at,
         delivery_days: discounted ? config.delivery_days : config.regular_delivery_days,
         delivery_text: discounted
-            ? `Entrega até ${dateBR(addDays(config.ends_at, config.delivery_days))}`
+            ? config.open_ended
+                ? `Sob encomenda: entrega em até ${config.delivery_days} dias`
+                : `Entrega até ${dateBR(addDays(config.ends_at, config.delivery_days))}`
             : `Sob encomenda: entrega em até ${config.regular_delivery_days} dias`,
         warranty_months: config.warranty_months,
         whatsapp: config.whatsapp,
         video_url: config.video_url,
         shipping_note: config.shipping_note,
         legal_line: config.legal_line,
+        ...(config.open_ended && phase === 'presale' ? { open_ended: true } : {}),
         bumps: config.bumps.map((bump) => {
             const bumpPrice = discounted ? bump.price_presale : bump.price_regular;
             return {

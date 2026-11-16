@@ -8,6 +8,8 @@ import {
     isValidEmail,
     normalizeBrPhone,
     onlyDigits,
+    VACUUM_NORMAL_MODE,
+    isVacuumNormalCheckout,
 } from '../lib/vacuumOffer.js';
 import { VACUUM_TEST_CAMPAIGN, VACUUM_TEST_MIN_PART, isVacuumTestCampaign, vacuumTestOfferState } from '../lib/vacuumTest.js';
 import { COMBO_MIN_PART } from '../lib/vacuumCombo.js';
@@ -104,7 +106,7 @@ function isCompleteAddress(address: ReturnType<typeof sanitizeAddress>): boolean
 }
 
 async function handleOffer(supabase: any, req: any, res: any) {
-    const { state, publicKey } = await loadVacuumOffer(supabase);
+    const { state, regularState, publicKey } = await loadVacuumOffer(supabase);
     res.setHeader('Cache-Control', 'no-store');
     // Link de teste: mesma oferta a R$ 10, sem adicionais (lib/vacuumTest.ts).
     if (req.query?.teste && (await isVacuumTestToken(supabase, req.query.teste))) {
@@ -114,6 +116,10 @@ async function handleOffer(supabase: any, req: any, res: any) {
     const privateOffer = req.query?.condicao ? await resolveVacuumPrivateOffer(supabase, req.query.condicao) : null;
     if (privateOffer) {
         return res.status(200).json({ ...vacuumPrivateOfferState(state, privateOffer), mp_public_key: publicKey, server_now: Date.now(), combo_min_part: COMBO_MIN_PART });
+    }
+    // Página de preço cheio (/vacuum-pump-standard): sem Black Friday.
+    if (req.query?.modo === VACUUM_NORMAL_MODE) {
+        return res.status(200).json({ ...regularState, mp_public_key: publicKey, server_now: Date.now(), combo_min_part: COMBO_MIN_PART });
     }
     return res.status(200).json({ ...state, mp_public_key: publicKey, server_now: Date.now(), combo_min_part: COMBO_MIN_PART });
 }
@@ -193,6 +199,8 @@ async function handleLead(supabase: any, req: any, res: any) {
     const campaign = isTest ? VACUUM_TEST_CAMPAIGN : VACUUM_CAMPAIGN;
     // Condição privada: fica marcada no checkout, e é o servidor que aplica o preço na hora de cobrar.
     const privateOffer = isTest ? null : await resolveVacuumPrivateOffer(supabase, body.private_token);
+    // Página de preço cheio: a marca diz ao servidor que este checkout não tem desconto de Black Friday.
+    const normalMode = !isTest && !privateOffer && body.offer_mode === VACUUM_NORMAL_MODE;
     const tag = source === 'contact' ? 'vacuum_bf_quer_contato' : source === 'waitlist' ? 'vacuum_bf_lista_espera' : 'vacuum_bf_checkout';
     const leadId = isTest ? null : await upsertLead(supabase, { name, phone, email: email || null, tracking, tag });
     const stage = source === 'contact' ? 'contact' : source === 'waitlist' ? 'waitlist' : 'lead';
@@ -222,6 +230,7 @@ async function handleLead(supabase: any, req: any, res: any) {
         ua: String(req.headers?.['user-agent'] || '').slice(0, 400) || null,
         direct_sale: directSale,
         ...(privateOffer ? { private_offer: privateOffer.id } : {}),
+        ...(normalMode ? { offer_mode: VACUUM_NORMAL_MODE } : {}),
     };
     const fields = { lead_id: leadId, name, phone, email: email || open?.email || null, browser_context: browserContext, ...(fromDispatch ? { referred_by: null } : referredBy ? { referred_by: referredBy } : {}), updated_at: new Date().toISOString() };
     let checkout: any;
@@ -349,10 +358,25 @@ async function prepareCharge(supabase: any, req: any, res: any): Promise<Prepare
         const { error: markError } = await supabase.from(CHECKOUTS).update({ browser_context: checkout.browser_context }).eq('id', checkout.id);
         if (markError) throw new Error(markError.message);
     }
+    // Preço cheio ou Black Friday: vale a página de onde a pessoa está pagando. O carrinho salvo pode
+    // ter começado na outra página, então a marca acompanha o que o navegador manda agora.
+    if (!isTest && !checkoutPrivateOffer(checkout) && (body.offer_mode === VACUUM_NORMAL_MODE || body.offer_mode === 'bf')) {
+        const wantsNormal = body.offer_mode === VACUUM_NORMAL_MODE;
+        if (wantsNormal !== isVacuumNormalCheckout(checkout)) {
+            const { offer_mode: _old, ...rest } = checkout.browser_context || {};
+            checkout.browser_context = wantsNormal ? { ...rest, offer_mode: VACUUM_NORMAL_MODE } : rest;
+            const { error: modeError } = await supabase.from(CHECKOUTS).update({ browser_context: checkout.browser_context }).eq('id', checkout.id);
+            if (modeError) throw new Error(modeError.message);
+        }
+    }
     const loaded = await loadVacuumOffer(supabase, { fresh: true });
     const config = loaded.config;
     const privateOffer = isTest ? null : checkoutPrivateOffer(checkout);
-    const state = isTest ? vacuumTestOfferState(loaded.state) : privateOffer ? vacuumPrivateOfferState(loaded.state, privateOffer) : loaded.state;
+    const state = isTest
+        ? vacuumTestOfferState(loaded.state)
+        : privateOffer
+            ? vacuumPrivateOfferState(loaded.state, privateOffer)
+            : isVacuumNormalCheckout(checkout) ? loaded.regularState : loaded.state;
     if (state.phase === 'soon') {
         res.status(409).json({ error: 'A pré-venda ainda não abriu.', code: 'not_open' });
         return null;
@@ -569,7 +593,8 @@ async function handleStatus(supabase: any, req: any, res: any) {
         orderNumber = sale?.order_number || null;
     }
 
-    const { state } = await loadVacuumOffer(supabase);
+    const loadedOffer = await loadVacuumOffer(supabase);
+    const state = isVacuumNormalCheckout(checkout) ? loadedOffer.regularState : loadedOffer.state;
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json(
         publicPaymentResult(checkout, {

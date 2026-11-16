@@ -1,5 +1,16 @@
 [
   {
+    "version": "3.68.0",
+    "date": "2026-11-16",
+    "title": "Vacuum Pump em duas páginas: Black Friday sem prazo e preço cheio",
+    "changes": [
+      "/maquina-de-vacuo volta ao preço de Black Friday (10x de R$ 799) sem prazo, sem cronômetro e enquanto durar o estoque (chave open_ended na oferta)",
+      "Nova página /vacuum-pump-standard com o preço cheio (10x de R$ 999), sem vídeo e sem textos de Black Friday ou pré-venda",
+      "O servidor cobra o preço de cada página pela marca offer_mode do checkout, que acompanha a página de onde a pessoa paga"
+    ],
+    "author": "claude"
+  },
+  {
     "version": "3.67.2",
     "date": "2026-11-13",
     "title": "Cartão da Vacuum Pump com Device ID e IP para o antifraude",
