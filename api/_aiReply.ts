@@ -1,3 +1,4 @@
+import { callSupportHaiku } from './_supportHaiku.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   GRAPH,
@@ -294,15 +295,14 @@ async function loadCourseAgenda(supabase: SupabaseClient): Promise<CourseAgenda>
 
 // ─── Classificação de intenção ───────────────────────────────────────────────
 
-async function classifyIntent(keys: AIKeys, text: string): Promise<Intent> {
+async function classifyIntent(keys: AIKeys, text: string): Promise<Intent | null> {
   try {
-    const out = await callLLM(
-      keys,
+    const system =
       'Classifique a mensagem do cliente em UMA palavra entre: course, sales, parts, support, general. ' +
         'parts = cliente quer comprar ou orçar peça, ferramenta, mola, óleo ou outro produto físico (NÃO curso). ' +
-        'course = dúvida ou interesse em curso/treinamento. Responda só a palavra.',
-      text
-    );
+        'course = dúvida ou interesse em curso/treinamento. Responda só a palavra.';
+    const out = await callSupportHaiku(system, text, () => callLLM(keys, system, text, null, { timeoutMs: 8000 }));
+    if (!out.trim()) return null;
     const v = out.toLowerCase().replace(/[^a-z]/g, '');
     if (v.includes('parts')) return 'parts';
     if (v.includes('course')) return 'course';
@@ -310,7 +310,7 @@ async function classifyIntent(keys: AIKeys, text: string): Promise<Intent> {
     if (v.includes('support')) return 'support';
     return 'general';
   } catch {
-    return 'general';
+    return null;
   }
 }
 
@@ -785,6 +785,10 @@ export async function runAIResponder(
     }
     return;
   }
+  if (intent === null) {
+    await setStatus(supabase, conversationId, 'pendente');
+    return;
+  }
   const knowledge = await loadKnowledge(supabase, intent);
   const rules = await loadRules(supabase);
   // RAG: aprende com atendimentos anteriores (requer chave Gemini para embeddings).
@@ -859,12 +863,16 @@ export async function runAIResponder(
   try {
     // Sem acesso à web: remove variantes ':online' (OpenRouter) do modelo.
     const model = (config.model || '').trim().replace(/:online$/i, '') || null;
-    reply = await callLLM(keys, systemPrompt, `Histórico:\n${historyText}\n\nNova mensagem do cliente: ${incomingText}`, model);
-  } catch (e: any) {
-    console.error('[aiReply] LLM falhou:', e?.message);
+    const userPrompt = `Histórico:\n${historyText}\n\nNova mensagem do cliente: ${incomingText}`;
+    reply = await callSupportHaiku(systemPrompt, userPrompt,
+      () => callLLM(keys, systemPrompt, userPrompt, model, { timeoutMs: 8000 }));
+  } catch {
+    console.error('[aiReply] Provedores de atendimento indisponíveis');
+  }
+  if (!reply) {
+    await setStatus(supabase, conversationId, 'pendente');
     return;
   }
-  if (!reply) return;
 
   const autopilot = (config.autopilot_intents || []).includes(intent);
 
