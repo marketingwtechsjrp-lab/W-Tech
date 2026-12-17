@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { saveGlobalSiteConfig } from '../../lib/staffConfig';
+import MenuSetoresEditor from './WhatsApp/MenuSetoresEditor';
 import { useAuth } from '../../context/AuthContext';
 import { createHasPermission } from '../../lib/permissions';
 import { Save, Server, AlertTriangle, Send, Image as ImageIcon, Smartphone, Banknote, CreditCard, BarChart3, Globe, ToggleLeft, ToggleRight, ShoppingCart, FlaskConical, ExternalLink, CheckCircle2, RefreshCw, Trash2, Loader2, XCircle, Bot, QrCode } from 'lucide-react';
@@ -2403,6 +2404,8 @@ const AdminIntegrations = ({ registerSave }: AdminIntegrationsProps) => {
                         </div>
                     </div>
                 </div>
+
+                <MenuSetoresEditor />
 
                 {/* Dados do webhook para colar no painel da Meta */}
                 <div className="mt-5 rounded-lg border border-green-200 dark:border-green-900/40 bg-green-50/60 dark:bg-green-900/10 p-4 text-sm">

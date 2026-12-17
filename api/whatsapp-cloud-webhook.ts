@@ -53,6 +53,7 @@ async function handleIncomingMessage(
   let mediaFilename: string | null = null;
   let storedType = type;
   let isButtonReply = false;
+  let escolhaId: string | null = null;
 
   if (type === 'text') {
     body = message.text?.body ?? '';
@@ -61,6 +62,13 @@ async function handleIncomingMessage(
     body = message.button?.text ?? '';
     storedType = 'text';
     isButtonReply = true;
+  } else if (type === 'interactive') {
+    // Toque na lista de setores (ou em botão de resposta): grava o título como
+    // texto e guarda o id para a Bia saber qual setor foi escolhido.
+    const reply = message.interactive?.list_reply || message.interactive?.button_reply || {};
+    body = reply.title ?? '';
+    escolhaId = reply.id ?? null;
+    storedType = 'text';
   } else if (['image', 'audio', 'video', 'document', 'sticker'].includes(type)) {
     const node = message[type] || {};
     body = node.caption ?? null;
@@ -147,7 +155,7 @@ async function handleIncomingMessage(
   // IA de atendimento (best-effort). Só para texto digitado e mensagem nova (não reentrega).
   if (isNewMessage && conversationId && storedType === 'text' && !isButtonReply && body && body.trim()) {
     try {
-      await runAIResponder(supabase, cfg, { conversationId, waId, incomingText: body, incomingMessageId: message.id });
+      await runAIResponder(supabase, cfg, { conversationId, waId, incomingText: body, incomingMessageId: message.id, escolhaId });
     } catch (e: any) {
       console.error('[WA Cloud Webhook] IA falhou:', e?.message);
     }

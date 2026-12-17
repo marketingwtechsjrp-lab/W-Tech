@@ -48,6 +48,7 @@ export const GLOBAL_SITE_CONFIG_KEYS: ReadonlySet<string> = new Set([
   'wa_recesso_inicio',
   'wa_recesso_fim',
   'wa_recesso_mensagem',
+  'wa_menu_setores',
   'wa_engine_course_sales',
   'wa_engine_billing',
   'wa_engine_schedule',

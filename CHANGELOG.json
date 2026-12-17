@@ -1,5 +1,18 @@
 [
   {
+    "version": "3.70.0",
+    "date": "2026-12-17",
+    "title": "Menu de setores no WhatsApp oficial",
+    "changes": [
+      "Quem começa um atendimento no número oficial recebe uma lista de assuntos (toque ou número) e vai para a roleta dos atendentes daquele setor no CRM",
+      "O dono atual do lead é mantido quando é do setor escolhido; setor sem ninguém marcado e resposta fora do menu caem na roleta geral",
+      "Cliente que volta a uma conversa encerrada há mais de 12 horas recebe o menu de novo; \"falar com o Fulano\" continua indo direto para a pessoa",
+      "Se a Meta recusar o menu, o contato vai para a roleta geral, como antes",
+      "Setores, atendentes e texto ficam no painel (Integrações → WhatsApp Meta → Menu de setores), na chave wa_menu_setores"
+    ],
+    "author": "claude"
+  },
+  {
     "version": "3.69.0",
     "date": "2026-12-17",
     "title": "Aviso automático de recesso no WhatsApp oficial",

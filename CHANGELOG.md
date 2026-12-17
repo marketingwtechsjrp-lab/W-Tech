@@ -1,3 +1,10 @@
+## v3.70.0 (2026-12-17) - Menu de setores no WhatsApp oficial
+- Quem começa um atendimento no número oficial recebe uma lista de assuntos (toque ou número) e vai para a roleta dos atendentes daquele setor no CRM
+- O dono atual do lead é mantido quando é do setor escolhido; setor sem ninguém marcado e resposta fora do menu caem na roleta geral
+- Cliente que volta a uma conversa encerrada há mais de 12 horas recebe o menu de novo; "falar com o Fulano" continua indo direto para a pessoa
+- Se a Meta recusar o menu, o contato vai para a roleta geral, como antes
+- Setores, atendentes e texto ficam no painel (Integrações → WhatsApp Meta → Menu de setores), na chave wa_menu_setores
+
 ## v3.69.0 (2026-12-17) - Aviso automático de recesso no WhatsApp oficial
 - Entre as datas do recesso, quem escreve para o número oficial (17 3231-2858) recebe a mensagem de recesso uma única vez, inclusive quando manda áudio ou foto
 - O contato continua entrando no CRM pela roleta, com nota de recesso, para a equipe responder na volta

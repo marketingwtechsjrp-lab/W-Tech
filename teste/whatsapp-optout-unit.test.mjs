@@ -248,6 +248,15 @@ test('mensagem normal segue para a IA e não marca saída', async () => {
     assert.equal(globalThis.__optoutSent.length, 0);
 });
 
+test('toque na lista de setores vira texto e leva o id do setor para a IA', async () => {
+    const db = seed();
+    await deliver(incoming({ type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: 'setor:financeiro', title: 'Financeiro' } } }));
+    assert.equal(inbound(db)[0].type, 'text');
+    assert.equal(inbound(db)[0].body, 'Financeiro');
+    assert.equal(globalThis.__optoutAiCalls.length, 1);
+    assert.equal(globalThis.__optoutAiCalls[0].escolhaId, 'setor:financeiro');
+});
+
 test('botão de outro template aparece como texto e não chama a IA', async () => {
     const db = seed();
     await deliver(buttonPress('Quero saber mais'));

@@ -7,6 +7,7 @@ import {
   type CloudConfig,
 } from './_whatsappCloud.js';
 import { inicioRecessoISO, loadRecesso, recessoAtivo, type RecessoConfig } from './_recesso.js';
+import { loadMenu, payloadLista, setorEscolhido, textoDoMenu, type MenuSetores } from './_menuSetores.js';
 
 /**
  * Cérebro da IA de atendimento (server-side). Prefixo "_" → não vira rota.
@@ -378,16 +379,21 @@ function businessHoursLabel(wh: WorkingHours): string {
 async function sendCloudText(cfg: CloudConfig, to: string, text: string): Promise<string | null> {
   const phone = normalizePhone(to);
   if (!phone) return null;
+  return sendCloudPayload(cfg, {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to: phone,
+    type: 'text',
+    text: { body: text, preview_url: true },
+  });
+}
+
+/** Envia qualquer corpo da chamada `messages` da Meta; devolve o id ou null. */
+async function sendCloudPayload(cfg: CloudConfig, payload: Record<string, unknown>): Promise<string | null> {
   const res = await fetch(`${GRAPH}/${cfg.apiVersion}/${cfg.phoneNumberId}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.accessToken}` },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      recipient_type: 'individual',
-      to: phone,
-      type: 'text',
-      text: { body: text, preview_url: true },
-    }),
+    body: JSON.stringify(payload),
   });
   const d = await res.json();
   if (!res.ok) {
@@ -471,11 +477,12 @@ async function routeHandoffToCRM(
   incomingText: string,
   reason: string,
   users: AttendantRow[],
-  preferred: AttendantRow | null
+  preferred: AttendantRow | null,
+  viaLabel?: string
 ): Promise<{ chosenFirstName: string | null; byName: boolean }> {
   try {
     let chosen = preferred;
-    let via = preferred ? 'citação do cliente' : 'roleta aleatória';
+    let via = viaLabel || (preferred ? 'citação do cliente' : 'roleta aleatória');
     if (!chosen) {
       const pool = users.filter((u) => {
         const role = stripAccents(String(typeof u.role === 'string' ? u.role : u.role?.name || '').toLowerCase());
@@ -699,6 +706,137 @@ async function handleRecesso(
   if (msgId) await storeOutMessage(supabase, conversationId, waId, recesso.mensagem, 'ai', 'sent', msgId);
 }
 
+// ─── Menu de setores ─────────────────────────────────────────────────────────
+
+const SESSAO_MENU_MS = 24 * 60 * 60 * 1000;
+/** Conversa encerrada há menos que isso: "obrigado" depois do fim não reabre o menu. */
+const REABRE_ENCERRADA_MS = 12 * 60 * 60 * 1000;
+const PEDE_ATENDENTE_RE = /(^|[^a-z])(falar|atendente|atendimento|transferir|chama(r)?|passa(r)?|humano)([^a-z]|$)/;
+
+async function donoAtualDoLead(supabase: SupabaseClient, waId: string): Promise<string | null> {
+  const last8 = (waId || '').replace(/\D/g, '').slice(-8);
+  if (!last8) return null;
+  const { data } = await supabase.from('SITE_Leads').select('assigned_to').ilike('phone', `%${last8}%`).limit(1);
+  return (data as Array<{ assigned_to: string | null }> | null)?.[0]?.assigned_to ?? null;
+}
+
+/**
+ * Primeira mensagem → manda a lista de setores. Escolha → roleta do setor no
+ * CRM (mantém o dono atual se ele for do setor) e confirma ao cliente. Resposta
+ * que não é escolha depois do menu → roleta geral, para ninguém ficar sem dono.
+ */
+async function handleMenuSetores(
+  supabase: SupabaseClient,
+  cloudCfg: CloudConfig,
+  config: AIConfig,
+  menu: MenuSetores,
+  args: ResponderArgs,
+  statusAtual: string | null
+): Promise<void> {
+  const { conversationId, waId, incomingText } = args;
+  const agora = Date.now();
+
+  if (statusAtual === 'encerrado') {
+    const { data: ultimas } = await supabase
+      .from('SITE_WhatsAppCloudMessages')
+      .select('timestamp')
+      .eq('conversation_id', conversationId)
+      .order('timestamp', { ascending: false })
+      .limit(2);
+    const anterior = (ultimas as Array<{ timestamp: string }> | null)?.[1]?.timestamp;
+    if (anterior && agora - new Date(anterior).getTime() < REABRE_ENCERRADA_MS) return;
+  }
+
+  const activeUsers = await loadActiveUsers(supabase);
+  const transferPool = activeUsers.filter(isInTransferPool);
+  const geral = transferPool.length ? transferPool : activeUsers;
+  const open = withinBusinessHours(config.working_hours);
+  const label = businessHoursLabel(config.working_hours);
+
+  const enviar = async (texto: string) => {
+    const msgId = await sendCloudText(cloudCfg, waId, texto);
+    if (msgId) await storeOutMessage(supabase, conversationId, waId, texto, 'ai', 'sent', msgId);
+  };
+
+  // "Quero falar com o Emerson" continua indo direto para a pessoa.
+  const mencionado = PEDE_ATENDENTE_RE.test(stripAccents(incomingText.toLowerCase()))
+    ? findMentionedAttendant(activeUsers, incomingText)
+    : null;
+  if (mencionado) {
+    const r = await routeHandoffToCRM(supabase, waId, incomingText, `Cliente pediu para falar com ${mencionado.name}`, activeUsers, mencionado);
+    await setStatus(supabase, conversationId, 'pendente');
+    await enviar(`Perfeito! Já estou te passando para ${r.chosenFirstName || mencionado.name}, só um instante. 😉`);
+    return;
+  }
+
+  const setor = setorEscolhido(menu, incomingText, args.escolhaId);
+  if (setor) {
+    const doSetor = activeUsers.filter((u) => setor.atendentes.includes(String(u.id)));
+    const pool = doSetor.length ? doSetor : geral;
+    const dono = await donoAtualDoLead(supabase, waId);
+    const escolhido = pool.find((u) => String(u.id) === dono) || (pool.length ? pool[Math.floor(Math.random() * pool.length)] : null);
+    const r = await routeHandoffToCRM(
+      supabase,
+      waId,
+      incomingText,
+      `Setor escolhido no menu: ${setor.titulo}${open ? '' : ' (FORA do horário comercial)'}`,
+      pool,
+      escolhido,
+      `menu de setores (${setor.titulo})`
+    );
+    await setStatus(supabase, conversationId, 'pendente');
+    const quem = r.chosenFirstName;
+    await enviar(
+      open
+        ? `Perfeito! Assunto: *${setor.titulo}*.\n\n${quem ? `Já estou chamando ${quem}, da nossa equipe,` : 'Já estou chamando um atendente da nossa equipe'} para te atender. É só um instante! 😉`
+        : `Perfeito! Assunto: *${setor.titulo}*.\n\nNossos atendentes não estão online agora — o atendimento funciona ${label}.\n\nJá registrei seu pedido e, assim que a equipe voltar, ${quem || 'alguém'} te responde por este WhatsApp. 👍`
+    );
+    return;
+  }
+
+  const corpoMenu = textoDoMenu(menu);
+  const { count: menusRecentes } = await supabase
+    .from('SITE_WhatsAppCloudMessages')
+    .select('id', { count: 'exact', head: true })
+    .eq('conversation_id', conversationId)
+    .eq('direction', 'out')
+    .eq('body', corpoMenu)
+    .gte('timestamp', new Date(agora - SESSAO_MENU_MS).toISOString());
+
+  if (!menusRecentes) {
+    const phone = normalizePhone(waId);
+    let msgId = phone ? await sendCloudPayload(cloudCfg, payloadLista(menu, phone)) : null;
+    // Lista recusada (aparelho antigo, limite da Meta): o mesmo menu em texto.
+    if (!msgId && phone) msgId = await sendCloudText(cloudCfg, waId, corpoMenu);
+    if (msgId) {
+      await storeOutMessage(supabase, conversationId, waId, corpoMenu, 'ai', 'sent', msgId);
+      await setStatus(supabase, conversationId, 'bot');
+      return;
+    }
+    // Meta recusou o envio: o contato não pode ficar fora do CRM esperando um
+    // menu que não chega. Vai para a roleta geral, como antes do menu.
+    await routeHandoffToCRM(supabase, waId, incomingText, 'Menu de setores não pôde ser enviado — roleta geral', geral, null);
+    await setStatus(supabase, conversationId, 'pendente');
+    return;
+  }
+
+  // Já viu o menu e escreveu outra coisa: roleta geral.
+  const r = await routeHandoffToCRM(
+    supabase,
+    waId,
+    incomingText,
+    `Não escolheu setor no menu${open ? '' : ' (FORA do horário comercial)'}`,
+    geral,
+    null
+  );
+  await setStatus(supabase, conversationId, 'pendente');
+  await enviar(
+    open
+      ? `Tudo bem! ${r.chosenFirstName ? `Já estou chamando ${r.chosenFirstName}, da nossa equipe,` : 'Já estou chamando um atendente da nossa equipe'} para te atender. É só um instante! 😉`
+      : `Tudo bem! Nossos atendentes não estão online agora — o atendimento funciona ${label}.\n\nJá registrei sua mensagem e, assim que a equipe voltar, alguém te responde por este WhatsApp. 👍`
+  );
+}
+
 // ─── Orquestrador ────────────────────────────────────────────────────────────
 
 export interface ResponderArgs {
@@ -706,6 +844,8 @@ export interface ResponderArgs {
   waId: string;
   incomingText: string;
   incomingMessageId?: string | null;
+  /** id da linha tocada na lista interativa (ex.: "setor:cursos"). */
+  escolhaId?: string | null;
 }
 
 export async function runAIResponder(
@@ -726,7 +866,18 @@ export async function runAIResponder(
     .eq('id', conversationId)
     .maybeSingle();
   if (!conv || conv.bot_enabled === false) return;
-  if (conv.status === 'humano' || conv.status === 'encerrado') return;
+  if (conv.status === 'humano') return;
+
+  // Menu de setores (painel → wa_menu_setores). Conversa já transferida
+  // (pendente) segue com o atendente; encerrada vira atendimento novo.
+  if (TRANSFER_ONLY && conv.status !== 'pendente') {
+    const menu = await loadMenu(supabase);
+    if (menu?.ativo) {
+      await handleMenuSetores(supabase, cloudCfg, config, menu, args, conv.status);
+      return;
+    }
+  }
+  if (conv.status === 'encerrado') return;
 
   // Atendimento por IA suspenso: a Bia só transfere para um humano.
   // Não classifica intenção, não consulta agenda, não chama LLM, não responde
