@@ -8,7 +8,7 @@ import {
   type CloudConfig,
 } from './_whatsappCloud.js';
 import { isOptOutRequest, registerOptOut } from './_whatsappOptout.js';
-import { runAIResponder } from './_aiReply.js';
+import { runAIResponder, responderRecesso } from './_aiReply.js';
 import { handleEvolutionWebhook } from './_aiGroupBot.js';
 
 /**
@@ -127,6 +127,21 @@ async function handleIncomingMessage(
       }
     }
     return;
+  }
+
+  // Recesso (painel → wa_recesso_*): qualquer mensagem nova, inclusive áudio e
+  // foto, recebe o aviso uma vez e vai para o CRM. Em recesso a Bia não entra.
+  if (isNewMessage && conversationId) {
+    try {
+      const emRecesso = await responderRecesso(supabase, cfg, {
+        conversationId,
+        waId,
+        incomingText: body && body.trim() ? body : preview,
+      });
+      if (emRecesso) return;
+    } catch (e: any) {
+      console.error('[WA Cloud Webhook] Recesso falhou:', e?.message);
+    }
   }
 
   // IA de atendimento (best-effort). Só para texto digitado e mensagem nova (não reentrega).

@@ -109,6 +109,10 @@ const AdminIntegrations = ({ registerSave }: AdminIntegrationsProps) => {
         waCloudApiVersion: 'v20.0',
         waCloudVerifyToken: '',
         waCloudDisplayNumber: '',
+        // Recesso do número oficial (aviso automático + contato vai para o CRM)
+        waRecessoInicio: '',
+        waRecessoFim: '',
+        waRecessoMensagem: '',
         // Motor de envio por categoria (cloud = API oficial Meta | evolution)
         waEngineCourseSales: 'cloud' as 'cloud' | 'evolution',
         waEngineBilling: 'cloud' as 'cloud' | 'evolution',
@@ -392,6 +396,9 @@ const AdminIntegrations = ({ registerSave }: AdminIntegrationsProps) => {
                 waCloudApiVersion: configMap['whatsapp_cloud_api_version'] || 'v20.0',
                 waCloudVerifyToken: configMap['whatsapp_cloud_webhook_verify_token'] || 'wtech_meta_webhook_2026',
                 waCloudDisplayNumber: configMap['whatsapp_cloud_display_number'] || '+55 17 3231-2858',
+                waRecessoInicio: configMap['wa_recesso_inicio'] || '',
+                waRecessoFim: configMap['wa_recesso_fim'] || '',
+                waRecessoMensagem: configMap['wa_recesso_mensagem'] || '',
                 // Motor de envio por categoria
                 waEngineCourseSales: configMap['wa_engine_course_sales'] === 'evolution' ? 'evolution' : 'cloud',
                 waEngineBilling: configMap['wa_engine_billing'] === 'evolution' ? 'evolution' : 'cloud',
@@ -938,6 +945,9 @@ const AdminIntegrations = ({ registerSave }: AdminIntegrationsProps) => {
                 { key: 'whatsapp_cloud_api_version', value: globalConfig.waCloudApiVersion.trim() || 'v20.0' },
                 { key: 'whatsapp_cloud_webhook_verify_token', value: globalConfig.waCloudVerifyToken.trim() },
                 { key: 'whatsapp_cloud_display_number', value: globalConfig.waCloudDisplayNumber.trim() },
+                { key: 'wa_recesso_inicio', value: globalConfig.waRecessoInicio.trim() },
+                { key: 'wa_recesso_fim', value: globalConfig.waRecessoFim.trim() },
+                { key: 'wa_recesso_mensagem', value: globalConfig.waRecessoMensagem.trim() },
                 // Motor de envio por categoria
                 { key: 'wa_engine_course_sales', value: globalConfig.waEngineCourseSales },
                 { key: 'wa_engine_billing', value: globalConfig.waEngineBilling },
@@ -2353,6 +2363,44 @@ const AdminIntegrations = ({ registerSave }: AdminIntegrationsProps) => {
                             onChange={e => setGlobalConfig({ ...globalConfig, waCloudVerifyToken: e.target.value })}
                             placeholder="você define (use o mesmo no painel da Meta)"
                         />
+                    </div>
+                </div>
+
+                {/* Recesso: aviso automático para quem escreve no número oficial */}
+                <div className="mt-5 rounded-lg border border-amber-200 dark:border-amber-900/40 bg-amber-50/60 dark:bg-amber-900/10 p-4">
+                    <p className="font-bold text-[var(--admin-text-primary)] text-sm">Recesso / férias coletivas</p>
+                    <p className="text-xs text-[var(--admin-text-secondary)] mt-1 mb-3">
+                        Entre as datas (inclusive), quem escrever para o número oficial recebe esta mensagem uma única vez e o contato entra no CRM para a equipe responder na volta. Deixe as datas vazias para desligar.
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-xs font-black text-gray-400 uppercase mb-1 tracking-widest">Primeiro dia</label>
+                            <input
+                                type="date"
+                                className="w-full border border-[var(--admin-border)] rounded-lg p-3 text-sm bg-[var(--admin-surface-2)] outline-none"
+                                value={globalConfig.waRecessoInicio}
+                                onChange={e => setGlobalConfig({ ...globalConfig, waRecessoInicio: e.target.value })}
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-black text-gray-400 uppercase mb-1 tracking-widest">Último dia</label>
+                            <input
+                                type="date"
+                                className="w-full border border-[var(--admin-border)] rounded-lg p-3 text-sm bg-[var(--admin-surface-2)] outline-none"
+                                value={globalConfig.waRecessoFim}
+                                onChange={e => setGlobalConfig({ ...globalConfig, waRecessoFim: e.target.value })}
+                            />
+                        </div>
+                        <div className="md:col-span-2">
+                            <label className="block text-xs font-black text-gray-400 uppercase mb-1 tracking-widest">Mensagem de recesso</label>
+                            <textarea
+                                rows={6}
+                                className="w-full border border-[var(--admin-border)] rounded-lg p-3 text-sm bg-[var(--admin-surface-2)] outline-none"
+                                value={globalConfig.waRecessoMensagem}
+                                onChange={e => setGlobalConfig({ ...globalConfig, waRecessoMensagem: e.target.value })}
+                                placeholder="Olá! A W-TECH está em recesso de ... a .... Voltamos a atender em ...."
+                            />
+                        </div>
                     </div>
                 </div>
 

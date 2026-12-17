@@ -1,3 +1,8 @@
+## v3.69.0 (2026-12-17) - Aviso automático de recesso no WhatsApp oficial
+- Entre as datas do recesso, quem escreve para o número oficial (17 3231-2858) recebe a mensagem de recesso uma única vez, inclusive quando manda áudio ou foto
+- O contato continua entrando no CRM pela roleta, com nota de recesso, para a equipe responder na volta
+- Datas e texto ficam no painel (Integrações → WhatsApp Meta → Recesso), nas chaves wa_recesso_inicio, wa_recesso_fim e wa_recesso_mensagem
+
 ## v3.67.2 (2026-11-13) - Cartão da Vacuum Pump com Device ID e IP para o antifraude
 - Os pagamentos com cartão (único e combinado) agora enviam o Device ID do aparelho ao Mercado Pago no header X-meli-session-id
 - O IP do comprador vai em additional_info.ip_address, com o IP salvo na abertura do checkout como reserva

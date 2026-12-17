@@ -6,6 +6,7 @@ import {
   upsertConversation,
   type CloudConfig,
 } from './_whatsappCloud.js';
+import { inicioRecessoISO, loadRecesso, recessoAtivo, type RecessoConfig } from './_recesso.js';
 
 /**
  * Cérebro da IA de atendimento (server-side). Prefixo "_" → não vira rota.
@@ -641,6 +642,61 @@ async function humanizedSend(
     await storeOutMessage(supabase, conversationId, waId, body, 'ai', msgId ? 'sent' : 'failed', msgId);
   }
   await setStatus(supabase, conversationId, 'bot');
+}
+
+// ─── Recesso ─────────────────────────────────────────────────────────────────
+
+/**
+ * Chamado pelo webhook para TODA mensagem nova (texto, áudio, foto...), antes
+ * da Bia. Fora do recesso devolve false e nada muda. Durante o recesso, com a
+ * equipe fora, vale até para conversa que estava com um atendente:
+ *   - o contato vai para o CRM (pool de transferência, ou roleta geral) para a
+ *     equipe responder na volta;
+ *   - o cliente recebe a mensagem de recesso uma única vez por recesso. Se o
+ *     envio falhar, nada é gravado e a próxima mensagem tenta de novo.
+ */
+export async function responderRecesso(
+  supabase: SupabaseClient,
+  cloudCfg: CloudConfig,
+  args: { conversationId: string; waId: string; incomingText: string },
+  nowMs: number = Date.now()
+): Promise<boolean> {
+  const recesso = await loadRecesso(supabase);
+  if (!recessoAtivo(recesso, nowMs)) return false;
+  await handleRecesso(supabase, cloudCfg, recesso!, args);
+  return true;
+}
+
+async function handleRecesso(
+  supabase: SupabaseClient,
+  cloudCfg: CloudConfig,
+  recesso: RecessoConfig,
+  args: { conversationId: string; waId: string; incomingText: string }
+): Promise<void> {
+  const { conversationId, waId, incomingText } = args;
+  const activeUsers = await loadActiveUsers(supabase);
+  const pool = activeUsers.filter(isInTransferPool);
+  await routeHandoffToCRM(
+    supabase,
+    waId,
+    incomingText,
+    `Mensagem recebida durante o RECESSO (${recesso.inicio} a ${recesso.fim}) — responder na volta`,
+    pool.length ? pool : activeUsers,
+    null
+  );
+  await setStatus(supabase, conversationId, 'pendente');
+
+  const { count } = await supabase
+    .from('SITE_WhatsAppCloudMessages')
+    .select('id', { count: 'exact', head: true })
+    .eq('conversation_id', conversationId)
+    .eq('direction', 'out')
+    .eq('body', recesso.mensagem)
+    .gte('timestamp', inicioRecessoISO(recesso));
+  if ((count || 0) > 0) return;
+
+  const msgId = await sendCloudText(cloudCfg, waId, recesso.mensagem);
+  if (msgId) await storeOutMessage(supabase, conversationId, waId, recesso.mensagem, 'ai', 'sent', msgId);
 }
 
 // ─── Orquestrador ────────────────────────────────────────────────────────────

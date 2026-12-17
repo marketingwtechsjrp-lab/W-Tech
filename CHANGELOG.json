@@ -1,5 +1,16 @@
 [
   {
+    "version": "3.69.0",
+    "date": "2026-12-17",
+    "title": "Aviso automático de recesso no WhatsApp oficial",
+    "changes": [
+      "Entre as datas do recesso, quem escreve para o número oficial (17 3231-2858) recebe a mensagem de recesso uma única vez, inclusive quando manda áudio ou foto",
+      "O contato continua entrando no CRM pela roleta, com nota de recesso, para a equipe responder na volta",
+      "Datas e texto ficam no painel (Integrações → WhatsApp Meta → Recesso), nas chaves wa_recesso_inicio, wa_recesso_fim e wa_recesso_mensagem"
+    ],
+    "author": "claude"
+  },
+  {
     "version": "3.68.0",
     "date": "2026-11-16",
     "title": "Vacuum Pump em duas páginas: Black Friday sem prazo e preço cheio",

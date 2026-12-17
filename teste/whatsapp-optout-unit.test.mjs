@@ -11,7 +11,7 @@ import { build } from 'esbuild';
 // Variáveis de ambiente e fetch entram só no bundle (`define`), como em vacuum-pump-unit.
 const stubs = {
     '@supabase/supabase-js': 'export const createClient = () => new Proxy({}, { get: (_t, prop) => globalThis.__optoutFakeSupabase[prop] });',
-    ai: 'export const runAIResponder = async (_s, _c, args) => { globalThis.__optoutAiCalls.push(args); };',
+    ai: 'export const runAIResponder = async (_s, _c, args) => { globalThis.__optoutAiCalls.push(args); }; export const responderRecesso = async () => false;',
     bot: 'export const handleEvolutionWebhook = async () => {};',
 };
 
