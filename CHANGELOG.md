@@ -1,3 +1,8 @@
+## v3.70.1 (2026-12-27) - Fim da Black Friday da Vacuum Pump: link antigo leva ao preço cheio
+- /maquina-de-vacuo agora leva para /vacuum-pump-standard, com o código do vendedor, os dados de campanha e o QR do 3D preservados
+- A condição privada (condicao), o modo de teste (teste) e a página de obrigado continuam no endereço antigo
+- A prévia do link no WhatsApp mostra a máquina, sem preço nem promoção escritos no código
+
 ## v3.70.0 (2026-12-17) - Menu de setores no WhatsApp oficial
 - Quem começa um atendimento no número oficial recebe uma lista de assuntos (toque ou número) e vai para a roleta dos atendentes daquele setor no CRM
 - O dono atual do lead é mantido quando é do setor escolhido; setor sem ninguém marcado e resposta fora do menu caem na roleta geral

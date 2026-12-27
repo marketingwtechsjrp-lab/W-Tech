@@ -57,6 +57,7 @@ import { PUBLIC_BASE_URL } from '../lib/publicUrl.js';
 // ── Indexação: quais URLs públicas existem, e o que fazer com as do site antigo ─
 import { caminhoPublicoExiste } from './publicRoutes.js';
 import { destinoFixo, destinoLegado, ehRemocaoPermanente } from './legacyRedirects.js';
+import { vacuumPromoRedirect } from './vacuumRedirect.js';
 
 /**
  * Gate de startup — só em produção. Falha ANTES de `app.listen()` se a config
@@ -140,6 +141,16 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     return res.redirect(301, req.path.slice(0, -1) + req.url.slice(req.path.length));
   }
   next();
+});
+
+// Link antigo da Black Friday da Vacuum Pump. Vem antes dos arquivos estáticos, porque a página
+// antiga continua no build para a condição privada e o modo de teste.
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const destino = vacuumPromoRedirect(req.path, req.url.slice(req.path.length));
+  if (!destino) return next();
+  res.setHeader('Cache-Control', 'no-store');
+  return res.redirect(302, destino);
 });
 
 // CSP DESLIGADO de propósito: o index.html injeta scripts inline do GTM/Stape

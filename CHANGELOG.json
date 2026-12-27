@@ -1,5 +1,16 @@
 [
   {
+    "version": "3.70.1",
+    "date": "2026-12-27",
+    "title": "Fim da Black Friday da Vacuum Pump: link antigo leva ao preço cheio",
+    "changes": [
+      "/maquina-de-vacuo agora leva para /vacuum-pump-standard, com o código do vendedor, os dados de campanha e o QR do 3D preservados",
+      "A condição privada (condicao), o modo de teste (teste) e a página de obrigado continuam no endereço antigo",
+      "A prévia do link no WhatsApp mostra a máquina, sem preço nem promoção escritos no código"
+    ],
+    "author": "claude"
+  },
+  {
     "version": "3.70.0",
     "date": "2026-12-17",
     "title": "Menu de setores no WhatsApp oficial",

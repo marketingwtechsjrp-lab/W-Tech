@@ -419,7 +419,7 @@ const LPVacuumPump: React.FC = () => {
                 description={normal
                     ? `Máquina de vácuo W-Tech para amortecedores: ${offer.installments}x de ${formatBRL(offer.installment_value)} sem juros (${formatBRL(offer.price)} à vista).`
                     : `Máquina de vácuo W-Tech para amortecedores. Black Friday: ${offer.installments}x de ${formatBRL(offer.installment_value)} sem juros (${formatBRL(offer.price)} à vista)${openEnded ? ', enquanto durar o estoque' : ', só na pré-venda de 7 dias'}.`}
-                image={`${PUBLIC_BASE_URL}/og/maquina-de-vacuo.jpg`}
+                image={`${PUBLIC_BASE_URL}/og/vacuum-pump-standard.jpg`}
                 url={`${PUBLIC_BASE_URL}${normal ? '/vacuum-pump-standard' : '/maquina-de-vacuo'}`}
                 type="product"
                 noindex

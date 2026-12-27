@@ -55,39 +55,50 @@ function surveySharePages(): Plugin {
         fs.writeFileSync(path.join(outDir, 'index.html'), html);
       }
 
-      // Página da Vacuum Pump: o link vai por WhatsApp, a prévia precisa mostrar a oferta.
-      const vacuumUrl = `${SITE_URL}/maquina-de-vacuo`;
-      const vacuumTitle = 'Vacuum Pump W-Tech: 10x de R$ 799 sem juros';
-      const vacuumDescription = 'Black Friday W-Tech. Pré-venda da máquina de vácuo por 7 dias: de R$ 9.990 por R$ 7.990 em 10x sem juros.';
-      let vacuumHtml = base
-        .replace(/<title>[^<]*<\/title>/, `<title>${vacuumTitle}</title>`)
-        .replace(/(<link[^>]+rel="canonical"[^>]+href=")[^"]*(")/, `$1${vacuumUrl}$2`)
-        .replace('</head>', '<meta name="robots" content="noindex, follow" />\n</head>');
-      for (const key of ['title', 'og:title', 'twitter:title']) vacuumHtml = setMeta(vacuumHtml, key, vacuumTitle);
-      for (const key of ['description', 'og:description', 'twitter:description']) vacuumHtml = setMeta(vacuumHtml, key, vacuumDescription);
-      for (const key of ['og:url', 'twitter:url']) vacuumHtml = setMeta(vacuumHtml, key, vacuumUrl);
-      for (const key of ['og:image', 'twitter:image']) vacuumHtml = setMeta(vacuumHtml, key, `${SITE_URL}/og/maquina-de-vacuo.jpg`);
-      vacuumHtml = setMeta(vacuumHtml, 'og:image:width', '1200');
-      vacuumHtml = setMeta(vacuumHtml, 'og:image:height', '630');
+      // Página da Vacuum Pump: o link vai por WhatsApp, a prévia precisa mostrar a máquina. Sem preço
+      // nem promoção: o valor vem do banco, e o que se escreve aqui só muda publicando o site de novo.
+      const vacuumTitle = 'Vacuum Pump Standard W-Tech';
+      const vacuumDescription = 'Máquina de vácuo W-Tech para amortecedores. Veja o preço, as condições de pagamento e o prazo de entrega.';
 
       // Quem chega pelo Instagram ou pelo WhatsApp abre esta página de frio. Sem isto, o navegador só
       // descobre o código e o preço depois de baixar e rodar o bundle principal. A primeira foto fica
       // de fora de propósito: medido em produção, adiantá-la atrasa o código em 0,5 s sem chegar antes.
       const assetsDir = path.resolve(__dirname, 'dist/assets');
       const pageChunk = fs.readdirSync(assetsDir).find((name) => /^LPVacuumPump-[\w-]+\.js$/.test(name));
-      if (pageChunk) {
+      const vacuumPreloads = (offerUrl: string) => {
+        if (!pageChunk) return '';
         const code = fs.readFileSync(path.join(assetsDir, pageChunk), 'utf8');
         const imports = [...code.matchAll(/(?:from|import)\s*"\.\/([\w.-]+\.js)"/g)].map((match) => match[1]);
         const modules = [pageChunk, ...new Set(imports)].filter((name) => !base.includes(`/assets/${name}`));
-        const preloads = [
+        return [
           ...modules.map((name) => `<link rel="modulepreload" crossorigin href="/assets/${name}">`),
-          '<link rel="preload" as="fetch" crossorigin="anonymous" href="/api/vacuum-pump?action=offer">',
+          `<link rel="preload" as="fetch" crossorigin="anonymous" href="${offerUrl}">\n`,
         ].join('\n');
-        vacuumHtml = vacuumHtml.replace('</head>', `${preloads}\n</head>`);
+      };
+
+      // A /maquina-de-vacuo só abre com a condição privada ou o modo de teste (server/vacuumRedirect.ts).
+      const vacuumPages = [
+        { route: 'vacuum-pump-standard', offerUrl: '/api/vacuum-pump?action=offer&amp;modo=normal' },
+        { route: 'maquina-de-vacuo', offerUrl: '/api/vacuum-pump?action=offer' },
+      ];
+      for (const { route, offerUrl } of vacuumPages) {
+        const vacuumUrl = `${SITE_URL}/${route}`;
+        let vacuumHtml = base
+          .replace(/<title>[^<]*<\/title>/, `<title>${vacuumTitle}</title>`)
+          .replace(/(<link[^>]+rel="canonical"[^>]+href=")[^"]*(")/, `$1${vacuumUrl}$2`)
+          .replace('</head>', '<meta name="robots" content="noindex, follow" />\n</head>');
+        for (const key of ['title', 'og:title', 'twitter:title']) vacuumHtml = setMeta(vacuumHtml, key, vacuumTitle);
+        for (const key of ['description', 'og:description', 'twitter:description']) vacuumHtml = setMeta(vacuumHtml, key, vacuumDescription);
+        for (const key of ['og:url', 'twitter:url']) vacuumHtml = setMeta(vacuumHtml, key, vacuumUrl);
+        for (const key of ['og:image', 'twitter:image']) vacuumHtml = setMeta(vacuumHtml, key, `${SITE_URL}/og/vacuum-pump-standard.jpg`);
+        vacuumHtml = setMeta(vacuumHtml, 'og:image:width', '1200');
+        vacuumHtml = setMeta(vacuumHtml, 'og:image:height', '630');
+        vacuumHtml = vacuumHtml.replace('</head>', `${vacuumPreloads(offerUrl)}</head>`);
+
+        const vacuumDir = path.resolve(__dirname, 'dist', route);
+        fs.mkdirSync(vacuumDir, { recursive: true });
+        fs.writeFileSync(path.join(vacuumDir, 'index.html'), vacuumHtml);
       }
-      const vacuumDir = path.resolve(__dirname, 'dist/maquina-de-vacuo');
-      fs.mkdirSync(vacuumDir, { recursive: true });
-      fs.writeFileSync(path.join(vacuumDir, 'index.html'), vacuumHtml);
     },
   };
 }
