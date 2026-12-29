@@ -40,7 +40,7 @@ test('reaproveita as páginas antigas com o código novo e sem sobrescrever as r
     writeFileSync(path.join(current, 'prerender-manifest.json'), JSON.stringify({ routes: [{ route: '/maquina-de-vacuo', ok: true }] }));
 
     const result = joinPrerender(previous, current);
-    assert.deepEqual(result, { reused: 1, keptAssets: 3 });
+    assert.deepEqual(result, { reused: 1, keptAssets: 3, droppedAssets: 0 });
 
     const reused = readFileSync(path.join(current, 'blog/post-a/index.html'), 'utf8');
     assert.match(reused, /<h1>Post A<\/h1>/);
@@ -58,6 +58,22 @@ test('reaproveita as páginas antigas com o código novo e sem sobrescrever as r
     const manifest = JSON.parse(readFileSync(path.join(current, 'prerender-manifest.json'), 'utf8'));
     assert.deepEqual(manifest.routes.map((entry) => entry.route).sort(), ['/blog/post-a', '/maquina-de-vacuo']);
     assert.equal(manifest.routes.find((entry) => entry.route === '/maquina-de-vacuo').old, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('arquivo antigo com lista de e-mails não volta para o ar', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prerender-'));
+  try {
+    const previous = fakeDist(root, 'anterior', { js: 'index-OLD.js', css: 'index-OLD.css', assets: ['Lista-OLD.js', 'Blog-OLD.js'], pages: {} });
+    const current = fakeDist(root, 'novo', { js: 'index-NEW.js', css: 'index-NEW.css', assets: ['index-NEW.js'], pages: {} });
+    writeFileSync(path.join(previous, 'assets/Lista-OLD.js'), JSON.stringify(Array.from({ length: 30 }, (_, i) => `pessoa${i}@exemplo.com`)));
+
+    const result = joinPrerender(previous, current);
+    assert.deepEqual(result, { reused: 0, keptAssets: 1, droppedAssets: 1 });
+    assert.equal(existsSync(path.join(current, 'assets/Lista-OLD.js')), false);
+    assert.ok(existsSync(path.join(current, 'assets/Blog-OLD.js')));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

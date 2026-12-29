@@ -15,98 +15,15 @@ interface Affiliate {
     status: string;
 }
 
-const AFFILIATES_DATA: Affiliate[] = [
-  { "name": "Jerônimo Pompeu", "email": "jeronimopompeu5@gmail.com", "company": "Jeronimo Pompeu de Souza", "doc": "30961098856", "status": "active" },
-  { "name": "Mecanicosbrasil", "email": "mecanicosbrasil@yahoo.com", "company": "MECANICOS BRASIL RACING", "doc": "13510381000109", "status": "active" },
-  { "name": "Fernando Macedo", "email": "oficinaproriders@gmail.com", "company": "FERNANDO JOSE COELHO MACEDO", "doc": "14076295000194", "status": "active" },
-  { "name": "Rone Mateus", "email": "ronepqdferreira@gmail.com", "company": "Rone Mateus Ferreira Martins", "doc": "22234600707", "status": "active" },
-  { "name": "Pedro Henrique", "email": "pedrohenriquefreireazevedo@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Leofirula", "email": "leofirula@outlook.com", "company": "leonardo vitorino correa", "doc": "", "status": "active" },
-  { "name": "JEFFERSON FERNANDO DA SILVA", "email": "jeffersonsimulationcant@gmail.com", "company": "JEFFERSON FERNANDO DA SILVA", "doc": "13068518407", "status": "active" },
-  { "name": "Mari", "email": "marisalermo267@gmail.com", "company": "Marilene dos Santos Salermo Hard", "doc": "09605603780", "status": "active" },
-  { "name": "Flaviathainasantos206", "email": "flaviathainasantos206@gmail.com", "company": "Thaina Santos", "doc": "16736851459", "status": "active" },
-  { "name": "Rmesaque56", "email": "rmesaque56@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Ria782224", "email": "ria782224@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "VAGNER JUNIOR DA SILVA BARRETO", "email": "vagnerjrsilva726@gmail.com", "company": "VAGNER JUNIOR DA SILVA BARRETO", "doc": "05528350050", "status": "active" },
-  { "name": "Pedro henrique de melo manzano", "email": "pedrohenriquedemelomanzano@gmail.com", "company": "Elaine Rodrigues de Melo", "doc": "03715123958", "status": "active" },
-  { "name": "Jonatasbarretobarreto98", "email": "jonatasbarretobarreto98@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Gustavos.rocha2015", "email": "gustavos.rocha2015@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Umgbde14anos", "email": "umgbde14anos@gmail.com", "company": "Acacia maria Da Silva Pinheiro", "doc": "03346039781", "status": "active" },
-  { "name": "joaci belo dos santos", "email": "joacibello197642@gmail.com", "company": "JOACI BELO DOS SANTOS", "doc": "77782135168", "status": "active" },
-  { "name": "Pereiragabrielsouza777", "email": "pereiragabrielsouza777@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Kevinalvesss49", "email": "kevinalvesss49@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Juliana Santos", "email": "juhdaniel9@gmail.com", "company": "Juliana silva dos Santos", "doc": "03897854236", "status": "active" },
-  { "name": "Milysares234", "email": "milysares234@gmail.com", "company": "Kemily Pereira Soares", "doc": "43890507883", "status": "active" },
-  { "name": "pedro", "email": "pedrohenriquepauvelz@gmail.com", "company": "monica correia barreto pauvelz", "doc": "", "status": "active" },
-  { "name": "Samukasilvasantos", "email": "samukasilvasantos@hotmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Eliane Aparecida De Moraes Fernandes", "email": "eliane40celio@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Viniciusessantos1", "email": "viniciusessantos1@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Marcos Sérgio da Mota Santos", "email": "marcos.irmao@gmail.com", "company": "Marcos Sérgio Mota Santos", "doc": "26639149591", "status": "active" },
-  { "name": "Jeferson Ricardo Marques", "email": "ricardojeferson104@gmail.com", "company": "Jeferson Ricardo Marques", "doc": "31244197823", "status": "active" },
-  { "name": "pedro", "email": "pedrogilmar346@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Filiado digital", "email": "artthi06@gmail.com", "company": "ARTHUR DA COSTA", "doc": "14478679711", "status": "active" },
-  { "name": "Moisés", "email": "moisesvasconcelos578@gmail.com", "company": "Jodilma Vasconcelos Muniz", "doc": "06671808422", "status": "active" },
-  { "name": "ATEMILSON DA SILVA", "email": "atemilsonmanoeldasilva@gmail.com", "company": "Atemilson Manoel Da Silva", "doc": "48975018000135", "status": "active" },
-  { "name": "Josemarcostungtungsahur", "email": "josemarcostungtungsahur@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Paracursos", "email": "paracursos@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "PEDRO HENRIQUE ALVES GOMES", "email": "pedrohenriqueg2407@gmail.com", "company": "Marília Gomes Da Silva", "doc": "07983112408", "status": "active" },
-  { "name": "Felippe", "email": "alceufelippe@gmail.com", "company": "Andreia Ambaltas", "doc": "28764084817", "status": "active" },
-  { "name": "Murilopinto8889", "email": "murilopinto8889@gmail.com", "company": "Murilo Davi Souza Pinto", "doc": "04578109208", "status": "active" },
-  { "name": "Maellygabriela611", "email": "maellygabriela611@gmail.com", "company": "Jennifer Gabriela Duarte Alves", "doc": "46863232820", "status": "active" },
-  { "name": "Trindadepedro257", "email": "trindadepedro257@gmail.com", "company": "Jardelson trindade silva", "doc": "04348733309", "status": "active" },
-  { "name": "Valter Santos", "email": "valtersantos67668@gmail.com", "company": "Válter pinho dos Santos", "doc": "98056956549", "status": "active" },
-  { "name": "Carlossontos113", "email": "carlossontos113@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Jackswellsousa15", "email": "jackswellsousa15@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Davimarinhodg244", "email": "davimarinhodg244@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Capaeliseu", "email": "capaeliseu@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Vinicius Geraldo da Silva", "email": "vinii07duin@hotmail.com", "company": "Vinicius Geraldo da Silva", "doc": "34465658842", "status": "active" },
-  { "name": "Hevertomlima48", "email": "hevertomlima48@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Matheusferreira2020gay", "email": "matheusferreira2020gay@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "sergiorodrigo667@gmail.com", "email": "sergiorodrigo667@gmail.com", "company": "Sergio Rodrigo Da Cruz Galdino", "doc": "11409727408", "status": "active" },
-  { "name": "mismarilia95@gmail.com", "email": "mismarilia95@gmail.com", "company": "Marília Lima Matos", "doc": "05864382540", "status": "active" },
-  { "name": "Livia", "email": "liviarodriguessoares2011@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Pedrohenriquemacena001", "email": "pedrohenriquemacena001@gmail.com", "company": "Fernando macena da cruz", "doc": "07172278984", "status": "active" },
-  { "name": "Gustavo de souza", "email": "gustavopintodesouza123321@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Marcela", "email": "moreiramarcela984@gmail.com", "company": "marcela Moreira", "doc": "09173646601", "status": "active" },
-  { "name": "Caioalvesbts11", "email": "caioalvesbts11@gmail.com", "company": "Ednei Silva de Mesquita", "doc": "39248933220", "status": "active" },
-  { "name": "Davy Henrique De Melo Ribeiro", "email": "menordavihenrique@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Vglmanel.48", "email": "vglmanel.48@icloud.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Mateus Aguiar Oliveira", "email": "maguiaroliveira2@gmail.com", "company": "Mateus Aguiar Oliveira", "doc": "62008429300", "status": "active" },
-  { "name": "Vphonegagacont", "email": "vphonegagacont@gmail.com", "company": "Andréia Aparecida Padilha", "doc": "06778342927", "status": "active" },
-  { "name": "JUNIOR BARRETO", "email": "jr.sjrc@gmail.com", "company": "Junior Barreto Rodrigues", "doc": "05456494124", "status": "active" },
-  { "name": "Comprasonlineviralshop", "email": "comprasonlineviralshop@gmail.com", "company": "Romancito andei gomes", "doc": "84578556115", "status": "active" },
-  { "name": "Anderson Santtos", "email": "anderson008lucas@gmail.com", "company": "ANDERSON DOS SANTOS LUCAS", "doc": "09179711596", "status": "active" },
-  { "name": "tiago pereira santos", "email": "tiagopereirasantost@gmail.com", "company": "Elane Oliveira Santos", "doc": "10265468698", "status": "active" },
-  { "name": "Lcnovin50", "email": "lcnovin50@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Santossilvaanajulia56", "email": "santossilvaanajulia56@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "G.henrique.537628", "email": "g.henrique.537628@gmail.com", "company": "Joel Pereira da Silva", "doc": "32508746800", "status": "active" },
-  { "name": "Arthurmf1981", "email": "arthurmf1981@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Arthuroliveira155020", "email": "arthuroliveira155020@gmail.com", "company": "Natércia Oliveira Pessoa", "doc": "98768557191", "status": "active" },
-  { "name": "Gustawsz07", "email": "gustawsz07@gmail.com", "company": "Antônio sirleovaldo matos lopes", "doc": "01327058260", "status": "active" },
-  { "name": "Vanianunesdossantos349", "email": "vanianunesdossantos349@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Marcela2santos12", "email": "marcela2santos12@gmail.com", "company": "Marcela dos Santos", "doc": "08697657520", "status": "active" },
-  { "name": "Marcos Antônio", "email": "marcosantonio202500@gmail.com", "company": "Marcos Antônio Müller", "doc": "04181900037", "status": "active" },
-  { "name": "A04371970", "email": "a04371970@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Heloisaalmeidadesousa91", "email": "heloisaalmeidadesousa91@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "MARIA APARECIDA MARTINS", "email": "anaclaraturial8@gmail.com", "company": "Maria Aparecida Martins", "doc": "00773904743", "status": "active" },
-  { "name": "Samuel Pereira", "email": "samnascimento363@gmail.com", "company": "SAMUEL PEREIRA DO NASCIMENTO", "doc": "06699842218", "status": "active" },
-  { "name": "Joaopedro29102k", "email": "joaopedro29102k@gmail.com", "company": "Cheila Mara Ribeiro", "doc": "06052159952", "status": "active" },
-  { "name": "Gusta.flores.fg", "email": "gusta.flores.fg@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Cauaotavio811bh", "email": "cauaotavio811bh@gmail.com", "company": "Izac Augusto Porto Piau", "doc": "50267641850", "status": "active" },
-  { "name": "Gargamelambulante", "email": "gargamelambulante@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Warllyson Araujo Rodrigues", "email": "warllysonaraujo83@gmail.com", "company": "", "doc": "", "status": "active" },
-  { "name": "Dominguescesar96", "email": "dominguescesar96@gmail.com", "company": "Felipe augusto Domingues Macedo", "doc": "39342368808", "status": "active" },
-  { "name": "Mariajuliapedrosa5", "email": "mariajuliapedrosa5@gmail.com", "company": "", "doc": "", "status": "active" }
-];
-
 const AffiliatesManagerView = ({ publicMode = false }: { publicMode?: boolean }) => {
     const [activeTab, setActiveTab] = useState<'admin' | 'portal'>('portal');
     const [searchTerm, setSearchTerm] = useState('');
     
     // Config states
     const [driveUrl, setDriveUrl] = useState('https://drive.google.com/drive/folders/1NDeFZ01IQ8W1c9j8S5uH47LqGzPElgoC?usp=sharing');
-    const [affiliates, setAffiliates] = useState<Affiliate[]>(AFFILIATES_DATA);
+    const [affiliates, setAffiliates] = useState<Affiliate[]>([]);
     const [loadingAffiliates, setLoadingAffiliates] = useState(false);
+    const [affiliatesError, setAffiliatesError] = useState(false);
 
     // Portal VSL and Simulator states
     const [monthlySales, setMonthlySales] = useState(15);
@@ -166,33 +83,25 @@ const AffiliatesManagerView = ({ publicMode = false }: { publicMode?: boolean })
     }, []);
 
     useEffect(() => {
-        if (activeTab === 'admin' && !publicMode) {
-            const fetchKiwifyAffiliates = async () => {
-                setLoadingAffiliates(true);
-                try {
-                    // Antes: supabase.functions.invoke('get-kiwify-affiliates') (Edge Function).
-                    // Agora a função foi portada para o Express local — mesma origem da SPA.
-                    const res = await fetch('/api/get-kiwify-affiliates');
-                    const data = await res.json().catch(() => null);
-                    if (data && data.success && data.affiliates && data.affiliates.length > 0) {
-                        const mapped = data.affiliates.map((aff: any) => ({
-                            name: aff.name || aff.full_name || '',
-                            email: aff.email || '',
-                            company: aff.company_name || '',
-                            doc: aff.cpf_cnpj || '',
-                            status: aff.status || 'active'
-                        }));
-                        setAffiliates(mapped);
-                    }
-                } catch (e) {
-                    console.error("Error fetching Kiwify affiliates:", e);
-                } finally {
-                    setLoadingAffiliates(false);
-                }
-            };
-            fetchKiwifyAffiliates();
-        }
-    }, [activeTab, publicMode]);
+        if (publicMode) return;
+        const fetchAffiliates = async () => {
+            setLoadingAffiliates(true);
+            setAffiliatesError(false);
+            try {
+                // A lista tem CPF/CNPJ: vem do servidor, que confere o login da equipe.
+                const res = await fetch('/api/get-kiwify-affiliates');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data: { affiliates?: Affiliate[] } = await res.json();
+                setAffiliates(data.affiliates ?? []);
+            } catch (e) {
+                console.error("Error fetching affiliates:", e);
+                setAffiliatesError(true);
+            } finally {
+                setLoadingAffiliates(false);
+            }
+        };
+        fetchAffiliates();
+    }, [publicMode]);
 
     // Filtered affiliates for Admin view
     const filteredAffiliates = affiliates.filter(aff => 
@@ -279,7 +188,7 @@ const AffiliatesManagerView = ({ publicMode = false }: { publicMode?: boolean })
                                         : 'text-neutral-400 hover:text-white'
                                 }`}
                             >
-                                <Users size={14} /> Gestão ({AFFILIATES_DATA.length})
+                                <Users size={14} /> Gestão{affiliates.length > 0 && ` (${affiliates.length})`}
                             </button>
                         </motion.div>
                     ) : null}
@@ -577,14 +486,14 @@ const AffiliatesManagerView = ({ publicMode = false }: { publicMode?: boolean })
                                         <tr>
                                             <td colSpan={5} className="p-12 text-center text-neutral-500 font-medium">
                                                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#D4AF37] mx-auto mb-3" />
-                                                <p className="text-sm text-neutral-400 font-medium">Carregando afiliados da Kiwify...</p>
+                                                <p className="text-sm text-neutral-400 font-medium">Carregando afiliados...</p>
                                             </td>
                                         </tr>
                                     ) : filteredAffiliates.length === 0 ? (
                                         <tr>
                                             <td colSpan={5} className="p-12 text-center text-neutral-500 font-medium">
                                                 <Users className="mx-auto mb-3 opacity-20" size={48} />
-                                                <p className="text-sm">Nenhum afiliado encontrado.</p>
+                                                <p className="text-sm">{affiliatesError ? 'Não deu para carregar os afiliados. Recarregue a página e, se continuar, entre de novo no painel.' : 'Nenhum afiliado encontrado.'}</p>
                                             </td>
                                         </tr>
                                     ) : (

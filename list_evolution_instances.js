@@ -1,5 +1,10 @@
 const EVOLUTION_API_URL = "https://api.2b.app.br";
-const EVOLUTION_API_KEY = "8828462c98512411df3acfe3df4e48a1";
+const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY;
+
+if (!EVOLUTION_API_KEY) {
+    console.error("Defina EVOLUTION_API_KEY no ambiente antes de rodar.");
+    process.exit(1);
+}
 
 async function run() {
     try {

@@ -1,5 +1,17 @@
 [
   {
+    "version": "3.70.3",
+    "date": "2026-12-29",
+    "title": "Dados de afiliados só para a equipe",
+    "changes": [
+      "A aba Afiliados do painel busca a lista no servidor, que confere o login e a permissão de marketing",
+      "A lista mostra todos os afiliados salvos, mais os novos da Kiwify. Antes, ao abrir a aba, ficavam só os dez primeiros da Kiwify",
+      "Quando a lista não carrega, a aba avisa, em vez de parecer vazia",
+      "A publicação rápida deixa de fora arquivos antigos que tragam dados pessoais"
+    ],
+    "author": "claude"
+  },
+  {
     "version": "3.70.2",
     "date": "2026-12-29",
     "title": "E-mails de lançamento com a turma certa e envio diário pronto para voltar",

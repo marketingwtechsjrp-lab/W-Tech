@@ -12,6 +12,7 @@
  *    o visitante recebe o código atual. O HTML antigo vale para crawler e primeira pintura.
  * 3. Tira os modulepreload de arquivos que não existem mais no build novo, para não baixar à toa.
  * 4. Mantém os assets antigos: quem está com a página aberta ainda pede os chunks anteriores.
+ *    Fica de fora o que traz uma lista de e-mails: dado pessoal tirado do código sai do ar junto.
  *
  * O conteúdo das páginas reaproveitadas só se atualiza no próximo deploy completo.
  */
@@ -52,6 +53,14 @@ export function rewritePage(html, previous, current, currentAssets) {
   });
 }
 
+const MAX_EMAILS = 20;
+
+/** Script com muitos e-mails diferentes é lista de pessoas que ficou no código de um build antigo. */
+export function hasPersonalList(source) {
+  const emails = source.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi) ?? [];
+  return new Set(emails.map((email) => email.toLowerCase())).size > MAX_EMAILS;
+}
+
 export function joinPrerender(previousDist, currentDist) {
   const previous = entryAssets(readFileSync(path.join(previousDist, 'app-shell.html'), 'utf8'));
   const current = entryAssets(readFileSync(path.join(currentDist, 'app-shell.html'), 'utf8'));
@@ -67,10 +76,16 @@ export function joinPrerender(previousDist, currentDist) {
   }
 
   let keptAssets = 0;
+  let droppedAssets = 0;
   for (const asset of readdirSync(path.join(previousDist, 'assets'))) {
     const target = path.join(currentDist, 'assets', asset);
     if (existsSync(target)) continue;
-    copyFileSync(path.join(previousDist, 'assets', asset), target);
+    const source = path.join(previousDist, 'assets', asset);
+    if (asset.endsWith('.js') && hasPersonalList(readFileSync(source, 'utf8'))) {
+      droppedAssets += 1;
+      continue;
+    }
+    copyFileSync(source, target);
     keptAssets += 1;
   }
 
@@ -84,7 +99,7 @@ export function joinPrerender(previousDist, currentDist) {
     writeFileSync(manifestPath, JSON.stringify({ ...manifest, routes: [...manifest.routes, ...kept] }, null, 2));
   }
 
-  return { reused, keptAssets };
+  return { reused, keptAssets, droppedAssets };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
@@ -93,8 +108,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
     console.error('Uso: node scripts/juntar-prerender.mjs <dist anterior> <dist novo>');
     process.exit(1);
   }
-  const { reused, keptAssets } = joinPrerender(path.resolve(previousDist), path.resolve(currentDist));
+  const { reused, keptAssets, droppedAssets } = joinPrerender(path.resolve(previousDist), path.resolve(currentDist));
   console.log(`▸ ${reused} páginas reaproveitadas e ${keptAssets} assets anteriores mantidos`);
+  if (droppedAssets) console.log(`▸ ${droppedAssets} assets anteriores com lista de e-mails deixados de fora`);
   if (!reused) {
     console.error('✖ Nenhuma página reaproveitada: a imagem anterior não tem o prerender. Rode o deploy completo.');
     process.exit(1);

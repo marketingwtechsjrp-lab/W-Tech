@@ -1,3 +1,9 @@
+## v3.70.3 (2026-12-29) - Dados de afiliados só para a equipe
+- A aba Afiliados do painel busca a lista no servidor, que confere o login e a permissão de marketing
+- A lista mostra todos os afiliados salvos, mais os novos da Kiwify. Antes, ao abrir a aba, ficavam só os dez primeiros da Kiwify
+- Quando a lista não carrega, a aba avisa, em vez de parecer vazia
+- A publicação rápida deixa de fora arquivos antigos que tragam dados pessoais
+
 ## v3.70.2 (2026-12-29) - E-mails de lançamento com a turma certa e envio diário pronto para voltar
 - Lançamento regional: cada turma tem a própria sequência de e-mails. Repetir o curso na mesma cidade não aproveita mais a data e o link da turma antiga
 - Relançar a mesma turma depois de mudar a data, o endereço da página ou o jeito de escrever a cidade atualiza os e-mails já gravados, sem perder o texto escrito pela equipe. Se a turma mudou de cidade, ganha uma sequência nova e a da cidade antiga é pausada
