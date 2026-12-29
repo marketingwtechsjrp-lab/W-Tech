@@ -83,7 +83,11 @@ const ClientPortal = () => {
             fetchOrders(clientData);
             
             // 3. Load Products for New Order
-            const { data: prods } = await supabase.from('SITE_Products').select('*').eq('type', 'product');
+            // Só dado de vitrine: a chave anônima não lê custo nem preço de revenda, e um '*' derrubaria a lista.
+            const { data: prods } = await supabase
+                .from('SITE_Products')
+                .select('id, sku, name, image_url, sale_price')
+                .eq('type', 'product');
             if (prods) setProducts(prods);
             
             // 4. Fetch Enrollments

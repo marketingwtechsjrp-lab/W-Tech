@@ -51,7 +51,7 @@ async function processEmailFlows(req: any, res: any) {
     if (!isCronAuthorized(req)) return denyCron(res);
 
     try {
-        const result = await processDueFlowEnrollments(50);
+        const { falha, ...result } = await processDueFlowEnrollments(50);
         console.log(`[Flows] Processadas=${result.processed} enviadas=${result.sent} erros=${result.errors}`);
 
         // Lembretes de saldo pendente — não-fatal: erro aqui não derruba os fluxos
@@ -76,7 +76,10 @@ async function processEmailFlows(req: any, res: any) {
             campaigns = { error: e?.message };
         }
 
-        return res.status(200).json({ ok: true, ...result, balanceReminders: balance, campaigns, ts: new Date().toISOString() });
+        // Saldo e campanhas já rodaram; o erro sai no fim, para a tarefa do servidor registrar a falha.
+        return res.status(falha ? 500 : 200).json({
+            ok: !falha, ...(falha && { error: falha }), ...result, balanceReminders: balance, campaigns, ts: new Date().toISOString()
+        });
     } catch (e: any) {
         console.error('[Flows] Erro no processamento:', e?.message);
         return res.status(500).json({ ok: false, error: e?.message });

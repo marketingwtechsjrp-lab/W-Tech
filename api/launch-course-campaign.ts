@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { requireSameOrigin } from './_auth.js';
 import { requireStaffOrS2SPermission } from './_s2s.js';
+import { turmaJaComecou } from './_flows.js';
 
 /**
  * Vercel Serverless Function — Lançamento de curso por cidade/região.
@@ -20,6 +21,10 @@ import { requireStaffOrS2SPermission } from './_s2s.js';
  *    Inclui leads perdidos (reaquecimento) — exclui apenas sem e-mail.
  * 3. Cria um fluxo "Lançamento — {curso}" (3 e-mails: anúncio, prova social,
  *    última chamada) e inscreve os leads. O cron diário processa os envios.
+ *
+ * Cada turma tem o fluxo dela, achado pelo código da turma (trigger_config.course_id).
+ * Pelo nome, a turma repetida na mesma cidade caía no fluxo da anterior e mandava
+ * a data e o link antigos. Turma que muda de cidade ganha outro fluxo, e o da antiga para.
  *
  * dryRun=true → só retorna a contagem do público, sem criar nada.
  */
@@ -44,6 +49,63 @@ const fmtDate = (d?: string) => {
     return `${day}/${m}/${y}`;
 };
 
+/** Só a grafia mudou: acento, maiúscula, hífen ou espaço a mais não fazem outra cidade. */
+const semGrafia = (cidade: unknown) =>
+    String(cidade ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[\s-]+/g, ' ').trim().toLowerCase();
+const mesmaCidade = (a: unknown, b: unknown) => semGrafia(a) === semGrafia(b);
+
+/** Troca só o valor inteiro: `fortaleza` não mexe em `/lp/curso-em-fortaleza`, nem `/lp/a` em `/lp/a-2`. */
+const trocarValor = (texto: string, de: string, para: string) =>
+    texto.replace(new RegExp(`(?<![\\w/-])${de.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g'), () => para);
+
+/**
+ * Relançar a mesma turma: se a data, o endereço da página ou a grafia da cidade mudou, atualiza os
+ * e-mails já gravados sem perder o que a equipe escreveu. Fluxo pausado volta a andar: lançar é a
+ * ordem de enviar.
+ */
+async function reaproveitarFluxo(supabase: any, fluxo: any, gatilho: Record<string, string>): Promise<void> {
+    const antes = fluxo.trigger_config || {};
+    const mudou = ['city', 'date', 'lp_url'].filter((chave) => antes[chave] && antes[chave] !== gatilho[chave]);
+    const atualizar = (texto: unknown) =>
+        mudou.reduce((t, chave) => trocarValor(t, antes[chave], gatilho[chave]), String(texto ?? ''));
+
+    if (mudou.length > 0) {
+        const { data: emails, error } = await supabase
+            .from('SITE_FlowSteps')
+            .select('id, config')
+            .eq('flow_id', fluxo.id)
+            .eq('type', 'Email');
+        if (error) throw error;
+        for (const { id, config } of emails) {
+            const novo = { ...config, subject: atualizar(config?.subject), body: atualizar(config?.body) };
+            const { error: falha } = await supabase.from('SITE_FlowSteps').update({ config: novo }).eq('id', id);
+            if (falha) throw falha;
+        }
+    }
+
+    const { error } = await supabase
+        .from('SITE_EmailFlows')
+        .update({ name: atualizar(fluxo.name), trigger_config: { ...antes, ...gatilho }, status: 'Active' })
+        .eq('id', fluxo.id);
+    if (error) throw error;
+}
+
+/** A turma tem um anúncio só: o da cidade de onde ela saiu não pode continuar chamando gente para lá. */
+async function pausarFluxos(supabase: any, fluxos: any[]): Promise<void> {
+    if (fluxos.length === 0) return;
+    const { error } = await supabase
+        .from('SITE_EmailFlows')
+        .update({ status: 'Paused' })
+        .in('id', fluxos.map((f) => f.id));
+    if (error) throw error;
+}
+
+async function estaSemPassos(supabase: any, flowId: string): Promise<boolean> {
+    const { data, error } = await supabase.from('SITE_FlowSteps').select('id').eq('flow_id', flowId).limit(1);
+    if (error) throw error;
+    return data.length === 0;
+}
+
 export default async function handler(req: any, res: any) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
@@ -66,6 +128,11 @@ export default async function handler(req: any, res: any) {
             .maybeSingle();
         if (!course) return res.status(404).json({ error: 'Curso não encontrado' });
         if (!course.city) return res.status(400).json({ error: 'Curso sem cidade definida — preencha a cidade antes de lançar.' });
+        const dateStr = fmtDate(course.date);
+        // O envio diário não anuncia turma que já começou: avisa aqui, em vez de criar uma sequência que não anda.
+        if (turmaJaComecou(dateStr)) {
+            return res.status(400).json({ error: `Esta turma já começou (${dateStr}) — atualize a data da turma antes de lançar.` });
+        }
 
         const { data: lpRow } = await supabase
             .from('SITE_LandingPages')
@@ -120,27 +187,40 @@ export default async function handler(req: any, res: any) {
         };
 
         if (dryRun) return res.status(200).json({ ok: true, dryRun: true, ...breakdown });
-        if (audience.length === 0) return res.status(200).json({ ok: true, ...breakdown, message: 'Nenhum lead com cidade/estado compatível na base.' });
 
-        // 3. Cria (ou reusa) o fluxo de lançamento deste curso
-        const flowName = `Lançamento — ${course.title} (${city})`;
+        // 3. Cria (ou reusa) o fluxo de lançamento desta turma
+        const flowName = `Lançamento — ${course.title} (${city}, ${dateStr})`;
+        const gatilho = { course_id: courseId, city, state, date: dateStr, lp_url: lpUrl };
         let flowId: string;
-        const { data: existingFlow } = await supabase.from('SITE_EmailFlows').select('id').eq('name', flowName).maybeSingle();
+        const { data: daTurma, error: findErr } = await supabase
+            .from('SITE_EmailFlows')
+            .select('id, name, status, trigger_config')
+            .eq('trigger_type', 'Segmento')
+            .eq('trigger_config->>course_id', courseId)
+            .order('created_at', { ascending: true });
+        // Sem esta checagem, uma falha de leitura criaria um segundo fluxo e a turma receberia tudo de novo.
+        if (findErr) return res.status(500).json({ error: `Falha ao procurar o fluxo da turma: ${findErr.message}` });
+        const existingFlow = daTurma.find((f: any) => mesmaCidade(f.trigger_config?.city, city));
+        await pausarFluxos(supabase, daTurma.filter((f: any) => f !== existingFlow && f.status === 'Active'));
+        if (audience.length === 0 && !existingFlow) return res.status(200).json({ ok: true, ...breakdown, message: 'Nenhum lead com cidade/estado compatível na base.' });
         if (existingFlow) {
             flowId = existingFlow.id;
+            await reaproveitarFluxo(supabase, existingFlow, gatilho);
         } else {
-            const dateStr = fmtDate(course.date);
             const { data: flow, error: fErr } = await supabase.from('SITE_EmailFlows').insert({
                 name: flowName,
                 description: `Cadência de lançamento do curso em ${city}. Criada automaticamente em ${new Date().toLocaleDateString('pt-BR')}.`,
                 trigger_type: 'Segmento',
-                trigger_config: { course_id: courseId, city, state },
+                trigger_config: gatilho,
                 status: 'Active',
                 tags: ['lancamento', city.toLowerCase().replace(/\s+/g, '_')]
             }).select('id').single();
             if (fErr) return res.status(500).json({ error: `Falha ao criar fluxo: ${fErr.message}` });
             flowId = flow.id;
+        }
 
+        // Fluxo achado sem passos: a gravação deles falhou no lançamento anterior.
+        if (!existingFlow || (await estaSemPassos(supabase, flowId))) {
             const steps = [
                 { flow_id: flowId, step_order: 1, type: 'Email', config: {
                     subject: `🏍️ W-Tech em ${city}: turma confirmada em ${dateStr}`,

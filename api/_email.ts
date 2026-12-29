@@ -1,3 +1,4 @@
+import net from 'node:net';
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
 import { renderTemplate } from '../lib/emailTemplates.js';
@@ -17,12 +18,18 @@ export interface SendEmailInput {
     html: string;
     type?: string;          // ex: 'confirmacao_inscricao' | 'flow' | 'test'
     enrollmentId?: string;  // vínculo opcional p/ idempotência
+    tentaDeNovo?: boolean;  // quem chama repete outro dia: no limite de tempo, cancela em vez de sair atrasado
 }
 
 export interface SendEmailResult {
     sent: boolean;
     skipped?: string;
     error?: string;
+    /**
+     * 'destinatario': o endereço foi recusado de vez. 'incerto': pode ter saído, mas sem confirmação.
+     * Sem causa: não saiu por problema nosso ou passageiro (login, limite diário, rede).
+     */
+    causa?: 'destinatario' | 'incerto';
 }
 
 interface BrevoServerConfig {
@@ -62,6 +69,67 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
         p,
         new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`${label} excedeu ${ms}ms`)), ms))
     ]);
+}
+
+function causaDaFalha(e: any, aceita: boolean): SendEmailResult['causa'] {
+    if (aceita && !e?.responseCode) return 'incerto';
+    // 4xx é "tente mais tarde" (limite diário, caixa ocupada); só 5xx recusa o endereço.
+    const recusado = e?.command === 'RCPT TO' && e.responseCode >= 500;
+    const malEscrito = e?.code === 'EENVELOPE' && e.command === 'API' && /recipient/i.test(e.message);
+    return recusado || malEscrito ? 'destinatario' : undefined;
+}
+
+/** Registro do nodemailer que só avisa quando o servidor aceita receber a mensagem (resposta 354). */
+function aoAceitarMensagem(avisar: () => void) {
+    const nada = () => {};
+    const debug = (dados: { tnx?: string }, texto: string) => {
+        if (dados.tnx === 'server' && texto.startsWith('354')) avisar();
+    };
+    return { level: nada, trace: nada, debug, info: nada, warn: nada, error: nada, fatal: nada };
+}
+
+/**
+ * Entrega ao servidor de e-mail; se falhar, o erro leva a `causa`. Antes de o servidor aceitar a
+ * mensagem é certo que nada saiu. Depois, sem resposta dele, não dá para saber.
+ */
+async function entregar(cfg: BrevoServerConfig, input: SendEmailInput): Promise<void> {
+    let conexao: net.Socket | undefined;
+    let aceita = false;
+    const transport = nodemailer.createTransport({
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.port === 465, // 465 = SSL; 587 = STARTTLS
+        auth: { user: cfg.login, pass: cfg.key },
+        // Aberta aqui para poder ser fechada no meio: o nodemailer não cancela um envio.
+        getSocket: (_opcoes, pronto) => {
+            // Servidor com mais de um endereço: o padrão do Node é 250 ms para cada, pouco para um que está longe.
+            const nova = net.connect({ host: cfg.host, port: cfg.port, autoSelectFamilyAttemptTimeout: 5000 });
+            nova.once('error', pronto);
+            nova.once('connect', () => {
+                nova.off('error', pronto);
+                pronto(null, { connection: nova });
+            });
+            conexao = nova;
+        },
+        transactionLog: true,
+        logger: aoAceitarMensagem(() => { aceita = true; })
+    });
+
+    try {
+        await withTimeout(
+            transport.sendMail({
+                from: `"${cfg.senderName}" <${cfg.senderEmail}>`,
+                to: input.to,
+                subject: input.subject,
+                html: input.html
+            }),
+            12000,
+            'Envio SMTP'
+        );
+    } catch (e: any) {
+        if (input.tentaDeNovo && !aceita) conexao?.destroy();
+        throw Object.assign(e, { causa: causaDaFalha(e, aceita) });
+    }
 }
 
 /** Registra o envio em SITE_EmailLogs (best-effort, nunca lança). */
@@ -112,32 +180,16 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     }
 
     try {
-        const transport = nodemailer.createTransport({
-            host: cfg.host,
-            port: cfg.port,
-            secure: cfg.port === 465, // 465 = SSL; 587 = STARTTLS
-            auth: { user: cfg.login, pass: cfg.key }
-        });
-
-        await withTimeout(
-            transport.sendMail({
-                from: `"${cfg.senderName}" <${cfg.senderEmail}>`,
-                to: input.to,
-                subject: input.subject,
-                html: input.html
-            }),
-            12000,
-            'Envio SMTP'
-        );
+        await entregar(cfg, input);
 
         await logEmail(supabase, input, 'Sent');
         console.log(`[Email] Enviado para ${input.to} (${input.type || 'sem tipo'}) ✓`);
         return { sent: true };
     } catch (e: any) {
-        const msg = e?.message || 'erro desconhecido no envio SMTP';
+        const msg = e?.message || e?.code || 'erro desconhecido no envio SMTP';
         console.error('[Email] Falha no envio:', msg);
         await logEmail(supabase, input, 'Failed', msg);
-        return { sent: false, error: msg };
+        return { sent: false, error: msg, causa: e?.causa };
     }
 }
 

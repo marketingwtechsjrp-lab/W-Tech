@@ -1,3 +1,15 @@
+## v3.70.2 (2026-12-29) - E-mails de lançamento com a turma certa e envio diário pronto para voltar
+- Lançamento regional: cada turma tem a própria sequência de e-mails. Repetir o curso na mesma cidade não aproveita mais a data e o link da turma antiga
+- Relançar a mesma turma depois de mudar a data, o endereço da página ou o jeito de escrever a cidade atualiza os e-mails já gravados, sem perder o texto escrito pela equipe. Se a turma mudou de cidade, ganha uma sequência nova e a da cidade antiga é pausada
+- Turma que já começou não é lançada nem anunciada: o lançamento avisa, e os e-mails que sobraram na fila não saem
+- Pausar um fluxo de e-mail segura o envio: quem está na fila espera, no mesmo passo, o fluxo ser ativado de novo
+- E-mail de sequência que não sai é tentado de novo no dia seguinte, no mesmo passo. Antes ele contava como enviado e a pessoa nunca recebia. Só sai da fila quem tem o endereço recusado cinco dias seguidos: com o Brevo fora do ar, todos esperam
+- Se o Brevo recebe um e-mail de sequência e não confirma, a pessoa segue para o próximo, em vez de receber o mesmo duas vezes
+- A espera entre os e-mails dura os dias escolhidos. Antes saía um dia depois
+- As tarefas diárias (sequências de e-mail e matrículas paradas no pagamento) estão prontas para voltar a rodar no servidor. O script novo está em scripts/cron-tasks.sh e registra data e motivo quando falha
+- A tarefa diária termina em erro, com o motivo, quando um e-mail de sequência falha do nosso lado. Falha ao ler as sequências não impede mais o lembrete de saldo e as campanhas do dia
+- O portal do cliente carrega só os dados do produto que mostra na tela
+
 ## v3.70.1 (2026-12-27) - Fim da Black Friday da Vacuum Pump: link antigo leva ao preço cheio
 - /maquina-de-vacuo agora leva para /vacuum-pump-standard, com o código do vendedor, os dados de campanha e o QR do 3D preservados
 - A condição privada (condicao), o modo de teste (teste) e a página de obrigado continuam no endereço antigo

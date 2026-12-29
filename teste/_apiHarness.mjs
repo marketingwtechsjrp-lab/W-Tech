@@ -34,17 +34,32 @@ function casaIlike(valor, padrao) {
   return new RegExp(`^${regex}$`, 'is').test(String(valor ?? ''));
 }
 
+/** Valor da coluna; `config->>chave` lê dentro do jsonb, como no PostgREST. */
+const ler = (linha, coluna) => coluna.split('->>').reduce((valor, parte) => valor?.[parte], linha);
+
+function casaCondicao(linha, coluna, condicao) {
+  const valor = ler(linha, coluna);
+  const vazio = valor === null || valor === undefined;
+  if (condicao.startsWith('eq.')) return String(valor) === condicao.slice(3);
+  if (condicao.startsWith('neq.')) return String(valor) !== condicao.slice(4);
+  if (condicao === 'is.null') return vazio;
+  if (condicao === 'not.is.null') return !vazio;
+  if (condicao.startsWith('lte.')) return !vazio && String(valor) <= condicao.slice(4);
+  if (condicao.startsWith('ilike.')) return casaIlike(valor, condicao.slice(6));
+  if (condicao.startsWith('in.(')) {
+    const valores = condicao.slice(4, -1).split(',').map((v) => v.replaceAll('"', ''));
+    return valores.includes(String(valor));
+  }
+  return false;
+}
+
 function casa(linha, filtros) {
   return Object.entries(filtros).every(([coluna, condicao]) => {
-    if (condicao.startsWith('eq.')) return String(linha[coluna]) === condicao.slice(3);
-    if (condicao.startsWith('neq.')) return String(linha[coluna]) !== condicao.slice(4);
-    if (condicao === 'is.null') return linha[coluna] === null || linha[coluna] === undefined;
-    if (condicao.startsWith('ilike.')) return casaIlike(linha[coluna], condicao.slice(6));
-    if (condicao.startsWith('in.(')) {
-      const valores = condicao.slice(4, -1).split(',').map((v) => v.replaceAll('"', ''));
-      return valores.includes(String(linha[coluna]));
-    }
-    return false;
+    if (coluna !== 'or') return casaCondicao(linha, coluna, condicao);
+    return condicao.slice(1, -1).split(',').some((parte) => {
+      const ponto = parte.indexOf('.');
+      return casaCondicao(linha, parte.slice(0, ponto), parte.slice(ponto + 1));
+    });
   });
 }
 
@@ -75,7 +90,8 @@ export async function iniciarHarness(exportacoes, { define = {} } = {}) {
         res.statusCode = 500;
         return res.end(JSON.stringify({ code: 'XX000', message: 'falha simulada' }));
       }
-      if (estado.falha === `${req.method} ${tabela}`) {
+      const falhou = typeof estado.falha === 'function' ? estado.falha(req.method, tabela, corpo) : estado.falha === `${req.method} ${tabela}`;
+      if (falhou) {
         res.statusCode = 500;
         return res.end(JSON.stringify({ message: 'falha simulada' }));
       }
@@ -153,7 +169,7 @@ export async function iniciarHarness(exportacoes, { define = {} } = {}) {
   let ipSeguinte = 1;
 
   /** Cada chamada tem IP próprio: o limite por IP só entra no teste dele. */
-  async function chamar(handler, corpo, { metodo = 'POST', origem = ORIGEM, ip, cookie } = {}) {
+  async function chamar(handler, corpo, { metodo = 'POST', origem = ORIGEM, ip, cookie, query, autorizacao } = {}) {
     const resposta = { codigo: 0, corpo: null, cabecalhos: {} };
     const res = {
       setHeader(nome, valor) { resposta.cabecalhos[nome.toLowerCase()] = valor; },
@@ -163,10 +179,12 @@ export async function iniciarHarness(exportacoes, { define = {} } = {}) {
     const req = {
       method: metodo,
       body: corpo,
+      query,
       headers: {
         origin: origem,
         'x-real-ip': ip ?? `10.0.${Math.floor(ipSeguinte / 250)}.${(ipSeguinte++ % 250) + 1}`,
         ...(cookie ? { cookie } : {}),
+        ...(autorizacao ? { authorization: autorizacao } : {}),
       },
     };
     await handler(req, res);

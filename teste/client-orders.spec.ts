@@ -16,12 +16,19 @@ const CLIENTE = {
 const PRODUTO = { id: '22222222-2222-4222-8222-222222222222', name: 'Vacuum Pump', sku: 'VP-1', sale_price: 1500.5, type: 'product' };
 const CURSO_ID = '33333333-3333-4333-8333-333333333333';
 
+/** Custo e preço de revenda: a chave anônima não pode ler, e pedir uma delas (ou `*`) derruba a consulta. */
+const COLUNA_RESERVADA = /\*|average_cost|min_stock|price_(partner|mechanic|distributor)/;
+
 /** As tabelas fechadas falham e ficam registradas; o resto responde vazio. */
 async function bancoFechado(page: Page) {
   const leiturasDiretas: string[] = [];
   await page.route('**/rest/v1/**', async (route) => {
     const url = route.request().url();
-    if (url.includes('SITE_Products')) return route.fulfill({ json: [PRODUTO] });
+    if (url.includes('SITE_Products')) {
+      const colunas = new URL(url).searchParams.get('select') ?? '*';
+      if (!COLUNA_RESERVADA.test(colunas)) return route.fulfill({ json: [PRODUTO] });
+      return route.fulfill({ status: 401, json: { code: '42501', message: 'permission denied for table SITE_Products' } });
+    }
     if (/SITE_(Sale|Leads|Enrollments)/.test(url)) {
       leiturasDiretas.push(`${route.request().method()} ${url}`);
       return route.fulfill({ status: 401, json: { code: '42501', message: 'permission denied' } });
